@@ -196,5 +196,5 @@ Comparison across **5 independent random seeds** (`[42, 101, 2026, 777, 999]`) $
 
 ---
 
-*Author: Person 1 (Simulator & Environment Lead) — CMPT 310 RL Group Project*
+*Author: Yug Patel (Simulator & Environment Lead) — CMPT 310 RL Group Project*
 
