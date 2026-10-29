@@ -9,6 +9,12 @@ from __future__ import annotations
 
 import sys
 import os
+
+# Ensure project root is in sys.path so 'src' imports always resolve
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
 import time
 from collections import defaultdict
 import numpy as np
