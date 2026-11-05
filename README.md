@@ -99,7 +99,6 @@ $$\text{state} = (\text{player\_total}, \text{dealer\_upcard}, \text{usable\_ace
 
 ### F. Standard RL Episode Loop
 ```python
-import numpy as np
 from src.simulator import BlackjackEnv
 
 env = BlackjackEnv(num_decks=1, reshuffle_every_hand=True, seed=42)
@@ -198,3 +197,102 @@ Comparison across **5 independent random seeds** (`[42, 101, 2026, 777, 999]`) $
 
 *Author: Yug Patel (Simulator & Environment Lead) — CMPT 310 RL Group Project*
 
+---
+
+## Part 2: Baselines and Monte Carlo control
+
+Part 2 uses the root Python modules below. The existing `src/` simulator,
+legacy policies, tests, and Milestone 1 documentation belong to the team and
+are unchanged. The legacy basic-strategy heuristic differs from Part 2's
+hit/stand strategy; use `baseline_policies.py` for Part 2 experiments.
+
+```text
+baseline_policies.py    Random, S17 dealer-mimic, and basic strategy
+monte_carlo.py          First-visit MC control and Q-table save/load
+train.py                Training and preliminary outcome counts
+test_baselines.py      Baseline tests and independent strategy check
+test_monte_carlo.py    MC, persistence, CLI, and simulator integration tests
+requirements.txt       Gymnasium, NumPy, and pytest
+results/
+    monte_carlo.npz
+    training_config.json
+    training_history.csv
+    preliminary_results.json
+```
+
+Install and run from the repository root (tested with Python 3.12):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python train.py --episodes 100000 --epsilon 0.1 --gamma 1.0 --seed 42 \
+  --eval-episodes 10000 --eval-seed 2026 --output-dir results
+python -m pytest -q
+python train.py --evaluate-only results/monte_carlo.npz \
+  --eval-episodes 10000 --eval-seed 2026 --output-dir /tmp/blackjack-recheck
+```
+
+On Windows activate with `.venv\Scripts\Activate.ps1`.
+For Part 2 tests only, run `python -m pytest test_baselines.py test_monte_carlo.py -q`.
+Output files are replaced on each run; use `--output-dir` to keep experiments
+separate. CLI defaults remain 500,000 training and 50,000 evaluation episodes;
+the explicit command above reproduces the retained 100,000-episode run.
+
+Rules and policies:
+
+- Gymnasium `Blackjack-v1`, S17 dealer, infinite draws with replacement, no
+  splitting, doubling, surrender, or card counting. There is no reshuffle cycle.
+- State is `(player_total, dealer_upcard, usable_ace)`. Ace upcard is 1;
+  a usable ace counts as 11 until it would bust, then as 1. Actions are
+  `0 = stand`, `1 = hit`.
+- Defaults are `natural=False, sab=False`: wins +1, losses -1, ties 0;
+  naturals have no payout bonus or priority over another 21. `--sab` enables
+  the player-natural priority rule, still paying +1. Natural status is not
+  separately encoded in the three-value state.
+- Random chooses either action uniformly. Dealer-mimic hits below 17 and
+  stands on hard/soft 17+. Basic strategy hits hard <=11; hard 12 stands
+  against 4–6; hard 13–16 stand against 2–6; hard 17+ stand. Soft <=17 hit;
+  soft 18 stands against 2–8; soft 19+ stand. Other cases hit.
+- Basic strategy is verified against independent expected returns for the
+  default infinite-deck S17 hit/stand model. It does not model finite-shoe
+  composition or unavailable casino actions.
+
+MC starts Q and counts at zero, using arrays indexed by
+`(player_total, dealer_upcard, usable_ace, action)` with shape `(32, 11, 2, 2)`.
+For each complete episode it computes `G_t = R_(t+1) + gamma * G_(t+1)`
+backward, then scans forward to update only each pair's first visit:
+`N(s,a) += 1; Q(s,a) += (G_t - Q(s,a)) / N(s,a)`.
+With fixed epsilon, actions are uniform with probability epsilon and greedy
+otherwise; exact Q ties choose stand. Nonterminal truncation raises an error.
+
+`monte_carlo.npz` stores Q, visit counts, and JSON metadata without pickles;
+`training_config.json` makes settings, rules, versions, and timing readable.
+`training_history.csv` keeps block means with exploration enabled, not per-hand
+history. `preliminary_results.json` records counts, rates, reward, and evaluation
+settings. Evaluation uses fresh environments and greedy MC without updates.
+Environment and policy RNGs are seeded separately; only the first reset is
+seeded. Equal starting seeds do not guarantee paired hands across policies.
+Fixed epsilon is not a GLIE schedule; single-seed results are preliminary and
+make no claim of convergence or statistical superiority.
+
+To use the custom simulator without changing the algorithm:
+
+```python
+from src.simulator import BlackjackEnv
+from monte_carlo import MonteCarloAgent, TrainingConfig, train
+
+env = BlackjackEnv(infinite_deck=True, sab=False, natural=False)
+try:
+    agent, history = train(env, TrainingConfig(episodes=100000, seed=42))
+finally:
+    env.close()
+agent, metadata = MonteCarloAgent.load("results/monte_carlo.npz")
+action = agent.greedy_policy((16, 10, 0))
+```
+
+The required environment interface is `reset(seed=...) -> (state, info)` and
+`step(action) -> (state, reward, terminated, truncated, info)`. For CLI integration,
+replace `make_environment()` and update its saved environment metadata together.
+The custom default uses a finite deck and SAB rules, so align rules explicitly
+and retrain when they change. Persistent shoes omit deck history from this state.
