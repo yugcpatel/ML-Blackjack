@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from baseline_policies import Policy, State
+from src.baseline_policies import Policy, State
 
 TABLE_SHAPE = (32, 11, 2, 2)
 Transition = tuple[State, int, float]

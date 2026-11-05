@@ -13,8 +13,8 @@ import time
 import gymnasium as gym
 import numpy as np
 
-from baseline_policies import Policy, basic_strategy_policy, dealer_mimic_policy, random_policy
-from monte_carlo import MonteCarloAgent, TrainingConfig, generate_episode, train
+from src.baseline_policies import Policy, basic_strategy_policy, dealer_mimic_policy, random_policy
+from src.monte_carlo import MonteCarloAgent, TrainingConfig, generate_episode, train
 
 
 def make_environment(*, sab: bool = False) -> gym.Env:

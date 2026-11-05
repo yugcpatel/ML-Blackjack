@@ -14,6 +14,12 @@ The codebase has been refactored from a monolithic script into a clean, modular 
 ```
 d:\Study\SFU\Sem_3\CMPT_310\Project\
 ├── src/
+│   ├── baseline_policies.py  # Part 2 hit/stand policies
+│   ├── monte_carlo.py        # First-visit Monte Carlo control
+│   ├── train.py              # Training and evaluation CLI
+│   ├── blackjack_env.py      # Simulator compatibility exports
+│   ├── validate_simulator.py # Validation runner
+│   ├── test_blackjack.py     # Test suite runner
 │   ├── simulator/             # Core environment & Blackjack simulation mechanics
 │   │   ├── __init__.py        # Exports BlackjackEnv, Shoe, hand_value, etc.
 │   │   ├── card.py            # Card values (1-10), representations, string formatting
@@ -33,12 +39,11 @@ d:\Study\SFU\Sem_3\CMPT_310\Project\
 │       ├── test_rules.py      # Hand values, aces, soft 17, natural 21s, payouts
 │       ├── test_deck.py       # Card counts, penetration, reshuffle, seeding
 │       ├── test_env.py        # Gymnasium API contract, observation ranges, bust flow
+│       ├── test_baselines.py  # Part 2 policy tests
+│       ├── test_monte_carlo.py # MC, persistence, CLI, and integration tests
 │       └── test_parity.py     # Statistical parity with Gymnasium Blackjack-v1
 ├── test_results/              # Validation reports & experimental logs
 │   └── milestone1_person1_deliverables.md  # Official Person 1 M1 Report & Table
-├── blackjack_env.py           # Root backward-compatibility shim
-├── validate_simulator.py      # Root validation script runner
-├── test_blackjack.py          # Root pytest runner
 ├── README.md                  # Team overview & developer documentation (this file)
 └── allcontext.md              # Complete context specification for AI assistants
 ```
@@ -150,14 +155,14 @@ To run the full 49-test suite covering deck physics, hand rules, soft 17, and Gy
 pytest src/tests -v
 
 # Or use the root test runner:
-python test_blackjack.py
+python -m src.test_blackjack
 ```
 
 ### Run Multi-Seed Statistical Validation
 To replicate the 5-seed $\times$ 100,000 hands ($N = 3,000,000$ hands total) benchmark:
 ```bash
 # Run validation script:
-python validate_simulator.py
+python -m src.validate_simulator
 ```
 This script computes 95% confidence intervals across all seeds and updates the report in `test_results/milestone1_person1_deliverables.md`.
 
@@ -201,17 +206,15 @@ Comparison across **5 independent random seeds** (`[42, 101, 2026, 777, 999]`) $
 
 ## Part 2: Baselines and Monte Carlo control
 
-Part 2 uses the root Python modules below. The existing `src/` simulator,
-legacy policies, tests, and Milestone 1 documentation belong to the team and
-are unchanged. The legacy basic-strategy heuristic differs from Part 2's
-hit/stand strategy; use `baseline_policies.py` for Part 2 experiments.
+All Python code lives under `src/`, with tests in `src/tests/`. The legacy basic-strategy heuristic differs from Part 2's
+hit/stand strategy; use `src/baseline_policies.py` for Part 2 experiments.
 
 ```text
-baseline_policies.py    Random, S17 dealer-mimic, and basic strategy
-monte_carlo.py          First-visit MC control and Q-table save/load
-train.py                Training and preliminary outcome counts
-test_baselines.py      Baseline tests and independent strategy check
-test_monte_carlo.py    MC, persistence, CLI, and simulator integration tests
+src/baseline_policies.py    Random, S17 dealer-mimic, and basic strategy
+src/monte_carlo.py          First-visit MC control and Q-table save/load
+src/train.py                Training and preliminary outcome counts
+src/tests/test_baselines.py      Baseline tests and independent strategy check
+src/tests/test_monte_carlo.py    MC, persistence, CLI, and simulator integration tests
 requirements.txt       Gymnasium, NumPy, and pytest
 results/
     monte_carlo.npz
@@ -226,15 +229,15 @@ Install and run from the repository root (tested with Python 3.12):
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python train.py --episodes 100000 --epsilon 0.1 --gamma 1.0 --seed 42 \
+python -m src.train --episodes 100000 --epsilon 0.1 --gamma 1.0 --seed 42 \
   --eval-episodes 10000 --eval-seed 2026 --output-dir results
 python -m pytest -q
-python train.py --evaluate-only results/monte_carlo.npz \
+python -m src.train --evaluate-only results/monte_carlo.npz \
   --eval-episodes 10000 --eval-seed 2026 --output-dir /tmp/blackjack-recheck
 ```
 
 On Windows activate with `.venv\Scripts\Activate.ps1`.
-For Part 2 tests only, run `python -m pytest test_baselines.py test_monte_carlo.py -q`.
+For Part 2 tests only, run `python -m pytest src/tests/test_baselines.py src/tests/test_monte_carlo.py -q`.
 Output files are replaced on each run; use `--output-dir` to keep experiments
 separate. CLI defaults remain 500,000 training and 50,000 evaluation episodes;
 the explicit command above reproduces the retained 100,000-episode run.
@@ -280,7 +283,7 @@ To use the custom simulator without changing the algorithm:
 
 ```python
 from src.simulator import BlackjackEnv
-from monte_carlo import MonteCarloAgent, TrainingConfig, train
+from src.monte_carlo import MonteCarloAgent, TrainingConfig, train
 
 env = BlackjackEnv(infinite_deck=True, sab=False, natural=False)
 try:

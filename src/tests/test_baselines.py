@@ -5,8 +5,8 @@ from functools import cache
 import numpy as np
 import pytest
 
-from baseline_policies import basic_strategy_policy, dealer_mimic_policy, random_policy
-from train import make_environment
+from src.baseline_policies import basic_strategy_policy, dealer_mimic_policy, random_policy
+from src.train import make_environment
 
 
 @pytest.mark.parametrize("state, expected", [

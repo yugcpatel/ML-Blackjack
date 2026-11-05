@@ -8,11 +8,11 @@ import sys
 import numpy as np
 import pytest
 
-from baseline_policies import basic_strategy_policy, dealer_mimic_policy, random_policy
-from monte_carlo import (
+from src.baseline_policies import basic_strategy_policy, dealer_mimic_policy, random_policy
+from src.monte_carlo import (
     MonteCarloAgent, TrainingConfig, discounted_returns, generate_episode, train,
 )
-import train as training_cli
+import src.train as training_cli
 
 
 class ScriptedEnvironment:
