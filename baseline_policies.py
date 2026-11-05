@@ -1,4 +1,4 @@
-"""S17 policies: state = (total, upcard, usable ace); 0 = stand, 1 = hit."""
+# Updated by Dhara Patel
 
 from __future__ import annotations
 

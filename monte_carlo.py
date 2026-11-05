@@ -1,4 +1,4 @@
-"""On-policy, first-visit Monte Carlo control with fixed epsilon exploration."""
+# Updated by Dhara Patel
 
 from __future__ import annotations
 

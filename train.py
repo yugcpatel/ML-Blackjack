@@ -1,4 +1,4 @@
-"""Train Part 2's MC agent and record a small preliminary policy comparison."""
+# Updated by Dhara Patel
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from monte_carlo import MonteCarloAgent, TrainingConfig, generate_episode, train
 
 
 def make_environment(*, sab: bool = False) -> gym.Env:
-    """Single integration point for the temporary Gymnasium backend."""
     return gym.make("Blackjack-v1", natural=False, sab=sab)
 
 
@@ -47,7 +46,7 @@ def preliminary_results(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Train and evaluate a Blackjack Monte Carlo policy.")
     parser.add_argument("--episodes", type=int, default=500_000)
     parser.add_argument("--epsilon", type=float, default=0.1)
     parser.add_argument("--gamma", type=float, default=1.0)
