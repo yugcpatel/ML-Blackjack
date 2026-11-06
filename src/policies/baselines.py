@@ -9,15 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 
-def random_policy(obs: tuple[int, int, int], rng: np.random.Generator) -> int:
-    """Action sampled uniformly at random: 0 (STAND) or 1 (HIT) with 50/50 probability."""
-    return int(rng.integers(0, 2))
-
-
-def dealer_mimic_policy(obs: tuple[int, int, int], rng: np.random.Generator | None = None) -> int:
-    """Dealer-mimic policy: HIT (1) if player total < 17, else STAND (0)."""
-    player_total = obs[0]
-    return 1 if player_total < 17 else 0
+from src.baseline_policies import random_policy, dealer_mimic_policy
 
 
 def basic_strategy_heuristic_policy(obs: tuple[int, int, int], rng: np.random.Generator | None = None) -> int:

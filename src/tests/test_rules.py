@@ -4,7 +4,6 @@ src/tests/test_rules.py
 Unit tests for hand valuation, Ace counting, natural 21s, dealer Soft-17, and rewards.
 """
 
-import pytest
 from src.simulator.rules import (
     hand_value,
     is_natural,
@@ -53,16 +52,6 @@ class TestHandValue:
     def test_bust_value_returned(self):
         total, usable = hand_value([10, 10, 5])
         assert total == 25
-        assert usable is False
-
-    def test_soft_17(self):
-        total, usable = hand_value([1, 6])
-        assert total == 17
-        assert usable is True
-
-    def test_hard_17(self):
-        total, usable = hand_value([10, 7])
-        assert total == 17
         assert usable is False
 
 

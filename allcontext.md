@@ -1,5 +1,5 @@
 # CMPT 310 Reinforcement Learning Project: Complete AI Context File
-> **File Name**: `allcontext.md` (and `alcontex.md`)  
+> **File Name**: `allcontext.md`
 > **Purpose**: Single-source comprehensive context file for any AI assistant (ChatGPT, Claude, Gemini, Copilot, Cursor) assisting team members with CMPT 310 Reinforcement Learning Project deliverables.  
 > **Date**: Fall 2026  
 > **Course**: SFU CMPT 310 (Artificial Intelligence Survey / Reinforcement Learning)
