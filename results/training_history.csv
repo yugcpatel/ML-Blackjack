@@ -1,0 +1,3 @@
+episode,block_episodes,average_reward,visited_state_action_pairs
+50000,50000,-0.11668,560
+100000,50000,-0.092,560

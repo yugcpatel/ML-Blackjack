@@ -1,7 +1,7 @@
 """
 blackjack_env.py
 ================
-Root-level backward compatibility module.
+Compatibility module for simulator exports.
 Delegates implementation directly to modular package `src.simulator`.
 """
 
@@ -11,7 +11,7 @@ import sys
 import os
 
 # Ensure project root is in path
-_ROOT = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
