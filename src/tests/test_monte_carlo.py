@@ -1,5 +1,3 @@
-# Updated by Dhara Patel
-
 import csv
 from dataclasses import asdict
 import json
@@ -112,9 +110,14 @@ def test_training_completes_exact_episode_count_and_updates_every_hand(episodes,
         np.testing.assert_allclose(agent.q_table[state][visited], expected_return)
 
 
-def direct_simulator_counts(policy, episodes, seed, sab):
+def direct_simulator_counts(policy, episodes, seed):
     """Replay hands without using generate_episode or preliminary_results."""
-    env = training_cli.make_environment(sab=sab)
+    from src.simulator import BlackjackEnv
+
+    env = BlackjackEnv(
+        num_decks=1, reshuffle_every_hand=True, infinite_deck=False,
+        sab=True, natural=False,
+    )
     rng = np.random.default_rng(seed)
     rewards = []
     try:
@@ -140,21 +143,23 @@ def direct_simulator_counts(policy, episodes, seed, sab):
     }
 
 
-@pytest.mark.parametrize("sab", [False, True])
-def test_cli_trains_saves_and_reports_actual_simulator_outcomes(tmp_path, monkeypatch, sab):
+def test_cli_trains_saves_and_reports_actual_simulator_outcomes(tmp_path, monkeypatch):
     output = tmp_path / "trained"
     arguments = [
         "train.py", "--episodes", "73", "--epsilon", "0.3", "--gamma", "0.9",
         "--seed", "11", "--log-every", "20", "--eval-episodes", "101",
         "--eval-seed", "25", "--output-dir", str(output),
     ]
-    monkeypatch.setattr(sys, "argv", arguments + (["--sab"] if sab else []))
+    monkeypatch.setattr(sys, "argv", arguments)
     training_cli.main()
 
     agent, metadata = MonteCarloAgent.load(output / "monte_carlo.npz")
     assert metadata["training"] == asdict(TrainingConfig(73, 0.3, 0.9, 11, 20))
     assert agent.epsilon == 0.3 and agent.gamma == 0.9
-    assert metadata["environment"]["sab"] is sab
+    assert metadata["environment"] == {
+        "class": "BlackjackEnv", "num_decks": 1, "reshuffle_every_hand": True,
+        "infinite_deck": False, "natural": False, "sab": True, "dealer": "S17",
+    }
     assert metadata == json.loads((output / "training_config.json").read_text())
     with (output / "training_history.csv").open(newline="") as source:
         history = list(csv.DictReader(source))
@@ -170,7 +175,7 @@ def test_cli_trains_saves_and_reports_actual_simulator_outcomes(tmp_path, monkey
         "basic_strategy": basic_strategy_policy, "monte_carlo": agent.greedy_policy,
     }
     for name, policy in policies.items():
-        actual = direct_simulator_counts(policy, 101, 25, sab)
+        actual = direct_simulator_counts(policy, 101, 25)
         recorded = report["policies"][name]
         assert recorded["episodes"] == 101
         assert recorded["seed"] == 25
@@ -186,12 +191,11 @@ def test_cli_trains_saves_and_reports_actual_simulator_outcomes(tmp_path, monkey
 
     monkeypatch.setattr(training_cli, "train", unexpected_training)
     recheck = tmp_path / "rechecked"
-    # Deliberately pass the opposite training flag: saved rules must take precedence.
     arguments = [
         "train.py", "--evaluate-only", str(output / "monte_carlo.npz"),
         "--eval-episodes", "101", "--eval-seed", "25", "--output-dir", str(recheck),
     ]
-    monkeypatch.setattr(sys, "argv", arguments + (["--sab"] if not sab else []))
+    monkeypatch.setattr(sys, "argv", arguments)
     training_cli.main()
     assert json.loads((recheck / "preliminary_results.json").read_text()) == report
     assert not (recheck / "training_history.csv").exists()
@@ -282,17 +286,43 @@ def test_training_reproducibility_and_saved_agent(tmp_path):
         assert loaded.greedy_policy((total, 10, 0)) == first.greedy_policy((total, 10, 0))
 
 
-@pytest.mark.parametrize("infinite_deck", [False, True])
-@pytest.mark.parametrize("sab", [False, True])
-def test_custom_environment_contract(infinite_deck, sab):
+def test_default_environment_uses_custom_single_deck_and_sab_rules():
     from src.simulator import BlackjackEnv
 
-    env = BlackjackEnv(infinite_deck=infinite_deck, sab=sab)
+    env = training_cli.make_environment()
     try:
-        agent, _ = train(env, TrainingConfig(episodes=100, seed=5))
-        result = training_cli.preliminary_results(env, agent.greedy_policy, 100, 6)
+        assert isinstance(env, BlackjackEnv)
+        assert env.sab is True and env.natural is False
+        assert env.num_decks == 1 and env.infinite_deck is False
+        assert env.reshuffle_every_hand is True
+        env.reset(seed=42)
+        assert env.shoe.cards_total == 52
+        assert env.shoe.cards_remaining == 48
+        env.step(0)
+        env.reset()
+        assert env.shoe.cards_remaining == 48
+        # SAB: a player natural beats the dealer's three-card 21.
+        env.player_hand = [1, 10]
+        env.dealer_hand = [7, 7, 7]
+        _, reward, terminated, _, _ = env.step(0)
+        assert terminated and reward == 1.0
     finally:
         env.close()
-    assert result["episodes"] == 100
-    assert agent.visit_counts.sum() >= 100
 
+
+@pytest.mark.parametrize("environment", [
+    {"id": "Blackjack-v1", "natural": False, "sab": False},
+    {**training_cli.environment_settings(), "sab": False},
+    {**training_cli.environment_settings(), "infinite_deck": True},
+    {**training_cli.environment_settings(), "num_decks": 6},
+    {**training_cli.environment_settings(), "reshuffle_every_hand": False},
+    {},
+])
+def test_evaluate_only_rejects_incompatible_checkpoint(tmp_path, monkeypatch, capsys, environment):
+    path = tmp_path / "old.npz"
+    MonteCarloAgent().save(path, {"environment": environment})
+    monkeypatch.setattr(sys, "argv", ["train.py", "--evaluate-only", str(path)])
+    with pytest.raises(SystemExit) as error:
+        training_cli.main()
+    assert error.value.code == 2
+    assert "Retrain" in capsys.readouterr().err

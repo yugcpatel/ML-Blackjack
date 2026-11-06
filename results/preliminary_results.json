@@ -2,77 +2,78 @@
   "training_metadata": {
     "algorithm": "on-policy first-visit Monte Carlo control",
     "training": {
-      "episodes": 100000,
+      "episodes": 1000000,
       "epsilon": 0.1,
       "gamma": 1.0,
       "seed": 42,
       "log_every": 50000
     },
     "environment": {
-      "id": "Blackjack-v1",
+      "class": "BlackjackEnv",
+      "num_decks": 1,
+      "reshuffle_every_hand": true,
+      "infinite_deck": false,
       "natural": false,
-      "sab": false,
-      "dealer": "S17",
-      "deck": "infinite with replacement"
+      "sab": true,
+      "dealer": "S17"
     },
     "versions": {
       "python": "3.12.0",
-      "gymnasium": "1.2.3",
       "numpy": "2.4.6"
     },
-    "training_seconds": 5.6713040000759065,
+    "training_seconds": 7.248119416995905,
     "tie_breaking": "stand on exact Q-value ties"
   },
   "evaluation": {
-    "episodes_per_policy": 10000,
+    "episodes_per_policy": 200000,
     "seed": 2026,
     "mc_epsilon": 0.0,
     "note": "Single-seed preliminary results; no claim of statistical superiority. Same initial seed does not guarantee paired hands across policies."
   },
   "policies": {
     "random": {
-      "episodes": 10000,
+      "episodes": 200000,
       "seed": 2026,
-      "wins": 2801,
-      "losses": 6752,
-      "ties": 447,
-      "win_rate": 0.2801,
-      "loss_rate": 0.6752,
-      "tie_rate": 0.0447,
-      "average_reward": -0.3951
+      "wins": 56915,
+      "losses": 134947,
+      "ties": 8138,
+      "win_rate": 0.284575,
+      "loss_rate": 0.674735,
+      "tie_rate": 0.04069,
+      "average_reward": -0.39016
     },
     "dealer_mimic": {
-      "episodes": 10000,
+      "episodes": 200000,
       "seed": 2026,
-      "wins": 4121,
-      "losses": 4814,
-      "ties": 1065,
-      "win_rate": 0.4121,
-      "loss_rate": 0.4814,
-      "tie_rate": 0.1065,
-      "average_reward": -0.0693
+      "wins": 82283,
+      "losses": 97696,
+      "ties": 20021,
+      "win_rate": 0.411415,
+      "loss_rate": 0.48848,
+      "tie_rate": 0.100105,
+      "average_reward": -0.077065
     },
     "basic_strategy": {
-      "episodes": 10000,
+      "episodes": 200000,
       "seed": 2026,
-      "wins": 4356,
-      "losses": 4662,
-      "ties": 982,
-      "win_rate": 0.4356,
-      "loss_rate": 0.4662,
-      "tie_rate": 0.0982,
-      "average_reward": -0.0306
+      "wins": 86951,
+      "losses": 95033,
+      "ties": 18016,
+      "win_rate": 0.434755,
+      "loss_rate": 0.475165,
+      "tie_rate": 0.09008,
+      "average_reward": -0.04041
     },
     "monte_carlo": {
-      "episodes": 10000,
+      "episodes": 200000,
       "seed": 2026,
-      "wins": 4276,
-      "losses": 4821,
-      "ties": 903,
-      "win_rate": 0.4276,
-      "loss_rate": 0.4821,
-      "tie_rate": 0.0903,
-      "average_reward": -0.0545
+      "wins": 87183,
+      "losses": 95382,
+      "ties": 17435,
+      "win_rate": 0.435915,
+      "loss_rate": 0.47691,
+      "tie_rate": 0.087175,
+      "average_reward": -0.040995
     }
   }
 }

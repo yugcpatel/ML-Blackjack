@@ -1,5 +1,3 @@
-# Updated by Dhara Patel
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -16,7 +14,7 @@ Transition = tuple[State, int, float]
 
 @dataclass(frozen=True)
 class TrainingConfig:
-    episodes: int = 500_000
+    episodes: int = 1_000_000
     epsilon: float = 0.1
     gamma: float = 1.0
     seed: int = 42

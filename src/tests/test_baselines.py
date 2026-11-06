@@ -1,5 +1,3 @@
-# Updated by Dhara Patel
-
 from functools import cache
 
 import numpy as np
@@ -52,19 +50,19 @@ def test_baselines_return_valid_actions_over_observation_space(policy):
     ([10, 8], False), ([1, 7], False),
 ])
 def test_dealer_mimic_matches_actual_s17_dealer(hand, draws):
-    from gymnasium.envs.toy_text.blackjack import sum_hand, usable_ace
+    from src.simulator import hand_value
 
     env = make_environment()
     try:
         env.reset(seed=12)
-        dealer = env.unwrapped
-        dealer.dealer = hand.copy()
-        dealer.player = [10, 8]
-        action = dealer_mimic_policy((sum_hand(hand), 10, int(usable_ace(hand))))
+        env.dealer_hand = hand.copy()
+        env.player_hand = [10, 8]
+        total, usable_ace = hand_value(hand)
+        action = dealer_mimic_policy((total, 10, int(usable_ace)))
         assert action == int(draws)
         _, _, terminated, truncated, _ = env.step(0)
         assert terminated and not truncated
-        assert (len(dealer.dealer) > len(hand)) == draws
+        assert (len(env.dealer_hand) > len(hand)) == draws
     finally:
         env.close()
 
