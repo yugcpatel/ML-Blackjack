@@ -1,0 +1,21 @@
+{
+  "algorithm": "Q-learning (off-policy TD control)",
+  "training": {
+    "episodes": 1000000,
+    "alpha": 0.005,
+    "epsilon": 0.1,
+    "gamma": 1.0,
+    "seed": 42,
+    "log_every": 50000
+  },
+  "environment": {
+    "class": "BlackjackEnv",
+    "num_decks": 1,
+    "reshuffle_every_hand": true,
+    "infinite_deck": false,
+    "natural": false,
+    "sab": true,
+    "dealer": "S17"
+  },
+  "training_seconds": 14.011324199999999
+}
