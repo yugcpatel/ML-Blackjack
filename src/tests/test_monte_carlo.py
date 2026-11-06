@@ -10,7 +10,7 @@ from src.baseline_policies import basic_strategy_policy, dealer_mimic_policy, ra
 from src.monte_carlo import (
     MonteCarloAgent, TrainingConfig, discounted_returns, generate_episode, train,
 )
-import src.train as training_cli
+import src.train_monte_carlo as training_cli
 
 
 class ScriptedEnvironment:

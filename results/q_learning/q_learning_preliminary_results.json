@@ -1,0 +1,75 @@
+{
+  "training_metadata": {
+    "algorithm": "Q-learning (off-policy TD control)",
+    "training": {
+      "episodes": 1000000,
+      "alpha": 0.005,
+      "epsilon": 0.1,
+      "gamma": 1.0,
+      "seed": 42,
+      "log_every": 50000
+    },
+    "environment": {
+      "class": "BlackjackEnv",
+      "num_decks": 1,
+      "reshuffle_every_hand": true,
+      "infinite_deck": false,
+      "natural": false,
+      "sab": true,
+      "dealer": "S17"
+    },
+    "training_seconds": 14.011324199999999
+  },
+  "evaluation": {
+    "episodes_per_policy": 200000,
+    "seed": 2026,
+    "q_epsilon": 0.0,
+    "note": "Single-seed preliminary results."
+  },
+  "policies": {
+    "random": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 56915,
+      "losses": 134947,
+      "ties": 8138,
+      "win_rate": 0.284575,
+      "loss_rate": 0.674735,
+      "tie_rate": 0.04069,
+      "average_reward": -0.39016
+    },
+    "dealer_mimic": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 82283,
+      "losses": 97696,
+      "ties": 20021,
+      "win_rate": 0.411415,
+      "loss_rate": 0.48848,
+      "tie_rate": 0.100105,
+      "average_reward": -0.077065
+    },
+    "basic_strategy": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 86951,
+      "losses": 95033,
+      "ties": 18016,
+      "win_rate": 0.434755,
+      "loss_rate": 0.475165,
+      "tie_rate": 0.09008,
+      "average_reward": -0.04041
+    },
+    "q_learning": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 86849,
+      "losses": 96106,
+      "ties": 17045,
+      "win_rate": 0.434245,
+      "loss_rate": 0.48053,
+      "tie_rate": 0.085225,
+      "average_reward": -0.046285
+    }
+  }
+}
