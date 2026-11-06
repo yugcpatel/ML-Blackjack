@@ -1,24 +1,25 @@
 {
   "algorithm": "on-policy first-visit Monte Carlo control",
   "training": {
-    "episodes": 100000,
+    "episodes": 1000000,
     "epsilon": 0.1,
     "gamma": 1.0,
     "seed": 42,
     "log_every": 50000
   },
   "environment": {
-    "id": "Blackjack-v1",
+    "class": "BlackjackEnv",
+    "num_decks": 1,
+    "reshuffle_every_hand": true,
+    "infinite_deck": false,
     "natural": false,
-    "sab": false,
-    "dealer": "S17",
-    "deck": "infinite with replacement"
+    "sab": true,
+    "dealer": "S17"
   },
   "versions": {
     "python": "3.12.0",
-    "gymnasium": "1.2.3",
     "numpy": "2.4.6"
   },
-  "training_seconds": 5.6713040000759065,
+  "training_seconds": 7.248119416995905,
   "tie_breaking": "stand on exact Q-value ties"
 }

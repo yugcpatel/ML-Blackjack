@@ -1,5 +1,3 @@
-# Updated by Dhara Patel
-
 from __future__ import annotations
 
 import argparse
@@ -10,15 +8,26 @@ from pathlib import Path
 import platform
 import time
 
-import gymnasium as gym
 import numpy as np
 
 from src.baseline_policies import Policy, basic_strategy_policy, dealer_mimic_policy, random_policy
 from src.monte_carlo import MonteCarloAgent, TrainingConfig, generate_episode, train
+from src.simulator import BlackjackEnv
 
 
-def make_environment(*, sab: bool = False) -> gym.Env:
-    return gym.make("Blackjack-v1", natural=False, sab=sab)
+def environment_settings() -> dict:
+    """Rules shared with the Q-learning benchmark; also saved with every run."""
+    return {
+        "class": "BlackjackEnv", "num_decks": 1, "reshuffle_every_hand": True,
+        "infinite_deck": False, "natural": False, "sab": True, "dealer": "S17",
+    }
+
+
+def make_environment() -> BlackjackEnv:
+    return BlackjackEnv(
+        num_decks=1, reshuffle_every_hand=True, infinite_deck=False,
+        sab=True, natural=False,
+    )
 
 
 def preliminary_results(
@@ -47,18 +56,17 @@ def preliminary_results(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train and evaluate a Blackjack Monte Carlo policy.")
-    parser.add_argument("--episodes", type=int, default=500_000)
+    parser.add_argument("--episodes", type=int, default=1_000_000)
     parser.add_argument("--epsilon", type=float, default=0.1)
     parser.add_argument("--gamma", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--log-every", type=int, default=50_000)
-    parser.add_argument("--eval-episodes", type=int, default=50_000)
+    parser.add_argument("--eval-episodes", type=int, default=200_000)
     parser.add_argument("--eval-seed", type=int, default=2026)
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
-    parser.add_argument("--sab", action="store_true", help="Enable SAB natural rules")
     parser.add_argument(
         "--evaluate-only", type=Path, metavar="AGENT.npz",
-        help="Load a saved agent; environment rules come from its metadata",
+        help="Evaluate a saved agent trained with the same simulator rules",
     )
     args = parser.parse_args()
     if args.eval_episodes <= 0 or args.eval_seed < 0:
@@ -66,7 +74,14 @@ def main() -> None:
 
     if args.evaluate_only:
         agent, metadata = MonteCarloAgent.load(args.evaluate_only)
-        sab = metadata["environment"]["sab"]
+        saved_environment = metadata.get("environment", {})
+        if any(
+            saved_environment.get(key) != value for key, value in environment_settings().items()
+        ):
+            parser.error(
+                "Checkpoint rules do not match the custom single-deck reshuffle simulator. "
+                "Retrain with python -m src.train before comparing results."
+            )
     else:
         try:
             config = TrainingConfig(
@@ -74,8 +89,7 @@ def main() -> None:
             )
         except ValueError as error:
             parser.error(str(error))
-        sab = args.sab
-        env = make_environment(sab=sab)
+        env = make_environment()
         start = time.perf_counter()
         print(f"Training first-visit MC for {config.episodes:,} hands...", flush=True)
         try:
@@ -85,12 +99,9 @@ def main() -> None:
         metadata = {
             "algorithm": "on-policy first-visit Monte Carlo control",
             "training": asdict(config),
-            "environment": {
-                "id": "Blackjack-v1", "natural": False, "sab": sab,
-                "dealer": "S17", "deck": "infinite with replacement",
-            },
+            "environment": environment_settings(),
             "versions": {
-                "python": platform.python_version(), "gymnasium": gym.__version__,
+                "python": platform.python_version(),
                 "numpy": np.__version__,
             },
             "training_seconds": time.perf_counter() - start,
@@ -102,7 +113,7 @@ def main() -> None:
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8",
         )
         with (args.output_dir / "training_history.csv").open("w", newline="", encoding="utf-8") as output:
-            writer = csv.DictWriter(output, fieldnames=list(history[0]))
+            writer = csv.DictWriter(output, fieldnames=list(history[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(history)
 
@@ -112,7 +123,7 @@ def main() -> None:
     }
     results = {}
     for name, policy in policies.items():
-        env = make_environment(sab=sab)
+        env = make_environment()
         try:
             results[name] = preliminary_results(env, policy, args.eval_episodes, args.eval_seed)
         finally:
