@@ -20,14 +20,34 @@ the custom simulator for all game logic.
 
 Training and evaluation use Yug's `src.simulator.BlackjackEnv` with these defaults:
 
-- One 52-card deck, drawn without replacement and reshuffled before every hand.
+- One 52-card deck, drawn without replacement and reshuffled before every hand (Milestone 1 default).
 - Dealer stands on hard and soft 17 (S17).
 - `sab=True`, `natural=False`: wins pay +1, losses −1, and ties 0. A player
   natural beats a non-natural dealer 21; two naturals tie.
-- Hit and stand only; no splitting, doubling, or surrender.
+- Hit and stand only; no splitting, doubling, or surrender (when `allow_double=False`).
 
-State is `(player_total, dealer_upcard, usable_ace)`. Dealer ace is `1`, and
-`usable_ace` is `1` when an ace counts as 11. Actions are `0 = stand`, `1 = hit`.
+### Milestone 2 Upgrades & Shared Environment Factory
+For Milestone 2, use the standardized shared factory function:
+```python
+from src.simulator import make_environment, ACTION_STAND, ACTION_HIT, ACTION_DOUBLE
+
+# Team standard: 6 decks, persistent shoe, DOUBLE action enabled, S17, sab=True
+env = make_environment(
+    num_decks=6,
+    reshuffle_every_hand=False,
+    penetration=0.25,
+    allow_double=True,
+    card_info="none",        # Options: "none" (3-tuple),"hilo" (4-tuple), "exact" (inventory)
+    enable_bet_step=False,   # True to enable pre-deal count-based bet sizing
+    seed=42,
+)
+```
+
+State is `(player_total, dealer_upcard, usable_ace)` (in `"none"` mode). Dealer ace is `1`, and
+`usable_ace` is `1` when an ace counts as 11. Actions are:
+- `0 = STAND`
+- `1 = HIT`
+- `2 = DOUBLE` (pays $\pm 2\times$ bet; only legal on opening 2-card hand; check `info["legal_actions"]`)
 
 ```python
 from src.simulator import BlackjackEnv

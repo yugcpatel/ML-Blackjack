@@ -1,12 +1,15 @@
 """
 src/simulator/env.py
 ====================
-Core Gymnasium-compatible Blackjack Environment class.
+Upgraded Gymnasium-compatible Blackjack Environment for Milestone 2.
 
-Implements the exact state, action, and reward contracts required for team interface:
-- Observation: (player_total: int [4-21], dealer_upcard: int [1-10], usable_ace: int [0, 1])
-- Actions: Discrete(2) -> 0 = STAND, 1 = HIT
-- Rewards: Win = +1.0, Loss/Bust = -1.0, Push = 0.0
+Features:
+- Actions: STAND (0), HIT (1), DOUBLE (2).
+- Legal-move tracking & action masks (DOUBLE only valid on initial 2-card hand).
+- Multi-deck persistent shoe with penetration threshold (default 6 decks, 25% penetration).
+- Three levels of card information: "none", "hilo" (binned true count [-6, +6]), and "exact" (remaining counts by rank).
+- Optional pre-deal betting phase ("the bet step") for variable bet sizing before cards are dealt.
+- 100% backward compatible with Milestone 1 baseline numbers and interfaces.
 """
 
 from __future__ import annotations
@@ -57,25 +60,31 @@ except ImportError:
 from src.simulator.card import hand_to_str, card_to_str
 from src.simulator.deck import Shoe
 from src.simulator.rules import (
+    ACTION_STAND,
+    ACTION_HIT,
+    ACTION_DOUBLE,
+    ACTION_NAMES,
     hand_value,
     is_natural,
     play_dealer_turn,
     compute_reward,
     determine_outcome,
+    get_legal_actions,
 )
 
 
 class BlackjackEnv(_BASE_CLASS):
     """
-    Gymnasium-compatible Blackjack simulation environment.
+    Gymnasium-compatible Blackjack simulation environment supporting Milestone 2 upgrades.
 
     Parameters
     ----------
     num_decks : int
-        Number of 52-card decks to use (default 1).
+        Number of standard 52-card decks in the shoe (default 1 for backwards compatibility;
+        make_environment uses 6 for M2).
     reshuffle_every_hand : bool
-        If True (Milestone 1 default), reshuffles every hand.
-        If False (Milestone 2 persistent shoe), reshuffles only below penetration threshold.
+        If True (default), fresh shuffle on every reset (M1 default).
+        If False, shoe persists across hands until penetration threshold is met (M2 default).
     infinite_deck : bool
         If True, draws with replacement (matches Gymnasium Blackjack-v1 behavior).
     sab : bool
@@ -85,7 +94,20 @@ class BlackjackEnv(_BASE_CLASS):
     seed : int | None
         Optional initial random seed.
     penetration : float
-        Shoe penetration fraction triggering reshuffle (default 0.25).
+        Shoe penetration fraction triggering reshuffle in persistent mode (default 0.25).
+    card_info : str
+        Level of card information returned in observation:
+        - "none" : (player_total, dealer_upcard, usable_ace) [3-tuple] (M1 compatibility)
+        - "hilo" : (player_total, dealer_upcard, usable_ace, true_count_binned) [4-tuple]
+        - "exact": (player_total, dealer_upcard, usable_ace, remaining_cards_tuple) [4-tuple]
+    allow_double : bool
+        Whether the DOUBLE action (2) is supported (default False for M1 compatibility;
+        make_environment sets True for M2). Pays +-2x the bet.
+    enable_bet_step : bool
+        If True, hand starts in a "bet" phase before cards are dealt so agent can size bet
+        based purely on count information. If False (default), bet is 1.0 and cards deal immediately on reset().
+    allowed_bets : list[float | int] | None
+        List of allowed bet amounts when enable_bet_step is True (default [1.0, 2.0, 3.0, 4.0, 5.0]).
     """
 
     metadata = {"render_modes": ["ansi"], "render_mode": None}
@@ -99,8 +121,15 @@ class BlackjackEnv(_BASE_CLASS):
         natural: bool = False,
         seed: Optional[int] = None,
         penetration: float = 0.25,
+        card_info: str = "none",
+        allow_double: bool = False,
+        enable_bet_step: bool = False,
+        allowed_bets: Optional[list[float | int]] = None,
     ) -> None:
         super().__init__()
+
+        if card_info not in ("none", "hilo", "exact"):
+            raise ValueError(f"Invalid card_info='{card_info}'. Must be 'none', 'hilo', or 'exact'.")
 
         self.num_decks = num_decks
         self.reshuffle_every_hand = reshuffle_every_hand
@@ -108,19 +137,37 @@ class BlackjackEnv(_BASE_CLASS):
         self.sab = sab
         self.natural = natural
         self.penetration = penetration
+        self.card_info = card_info
+        self.allow_double = allow_double
+        self.enable_bet_step = enable_bet_step
+        self.allowed_bets = allowed_bets if allowed_bets is not None else [1, 2, 3, 4, 5]
 
-        # Observation and Action spaces
+        # Action space: STAND=0, HIT=1, DOUBLE=2 (if allow_double else 2 actions)
+        num_actions = 3 if self.allow_double else 2
         if _HAS_GYM:
-            self.observation_space = spaces.Tuple(
-                (
-                    spaces.Discrete(32),   # player total 0-31
-                    spaces.Discrete(11),   # dealer upcard 0-10
-                    spaces.Discrete(2),    # usable ace 0-1
+            self.action_space = spaces.Discrete(num_actions)
+            # Define observation space according to card_info level
+            if self.card_info == "none":
+                self.observation_space = spaces.Tuple(
+                    (spaces.Discrete(32), spaces.Discrete(11), spaces.Discrete(2))
                 )
-            )
-            self.action_space = spaces.Discrete(2)
+            elif self.card_info == "hilo":
+                # true_count_binned in range [-6, +6] -> 13 bins mapped to discrete 0..12 or box
+                self.observation_space = spaces.Tuple(
+                    (spaces.Discrete(32), spaces.Discrete(11), spaces.Discrete(2), spaces.Discrete(13))
+                )
+            else:  # exact
+                # 10 ranks remaining counts
+                self.observation_space = spaces.Tuple(
+                    (
+                        spaces.Discrete(32),
+                        spaces.Discrete(11),
+                        spaces.Discrete(2),
+                        spaces.Tuple(tuple(spaces.Discrete(16 * self.num_decks + 1) for _ in range(10))),
+                    )
+                )
         else:
-            self.action_space = spaces.Discrete(2)
+            self.action_space = spaces.Discrete(num_actions)
 
         # Random number generator & card shoe
         self.np_random: np.random.Generator = np.random.default_rng(seed)
@@ -132,23 +179,79 @@ class BlackjackEnv(_BASE_CLASS):
             rng=self.np_random,
         )
 
-        # Hands state
+        # Game state
         self.player_hand: list[int] = []
         self.dealer_hand: list[int] = []
+        self.current_bet: float = 1.0
+        self.phase: str = "play"  # "bet" or "play"
 
     # ------------------------------------------------------------------
-    # Internal state helpers
+    # Internal state & observation helpers
     # ------------------------------------------------------------------
 
-    def _get_obs(self) -> tuple[int, int, int]:
-        """Return observation tuple: (player_total, dealer_upcard, usable_ace) as ints."""
-        pt, ua = hand_value(self.player_hand)
-        dealer_upcard = self.dealer_hand[0] if self.dealer_hand else 0
-        return (int(pt), int(dealer_upcard), int(ua))
+    def _get_count_feature(self) -> int | tuple[int, ...] | None:
+        """Return the extra observation element corresponding to card_info."""
+        if self.card_info == "none":
+            return None
+        elif self.card_info == "hilo":
+            return self.shoe.true_count_binned
+        else:  # "exact"
+            return self.shoe.remaining_cards_tuple
+
+    def _get_obs(self) -> tuple:
+        """Return observation tuple based on current phase and card_info setting."""
+        if self.phase == "bet":
+            # Cards not dealt yet
+            pt, duc, ua = 0, 0, 0
+        else:
+            pt, ua = hand_value(self.player_hand)
+            duc = self.dealer_hand[0] if self.dealer_hand else 0
+
+        base_obs = (int(pt), int(duc), int(ua))
+        count_feature = self._get_count_feature()
+        if count_feature is None:
+            return base_obs
+        return base_obs + (count_feature,)
+
+    def _get_legal_actions(self) -> list[int]:
+        """Return list of valid actions for the current state."""
+        if self.phase == "bet":
+            return [int(b) for b in self.allowed_bets]
+        return get_legal_actions(self.player_hand, allow_double=self.allow_double)
+
+    def _get_action_mask(self) -> list[int]:
+        """Binary mask of valid actions [STAND, HIT, DOUBLE]."""
+        mask = [0, 0, 0]
+        for a in self._get_legal_actions():
+            if a < 3:
+                mask[a] = 1
+        return mask if self.allow_double else mask[:2]
+
+    def _get_info(self) -> dict:
+        """Construct comprehensive diagnostic and RL training info dictionary."""
+        legal = self._get_legal_actions()
+        return {
+            "player_hand": list(self.player_hand),
+            "dealer_upcard": self.dealer_hand[0] if self.dealer_hand else 0,
+            "legal_actions": legal,
+            "action_mask": self._get_action_mask(),
+            "phase": self.phase,
+            "current_bet": float(self.current_bet),
+            "running_count": int(self.shoe.running_count),
+            "true_count": float(self.shoe.true_count),
+            "true_count_binned": int(self.shoe.true_count_binned),
+            "cards_remaining": int(self.shoe.cards_remaining) if not self.infinite_deck else 9999,
+            "penetration": float(self.shoe.penetration_ratio),
+        }
 
     def _draw_card(self) -> int:
         """Draw one card from the shoe."""
         return self.shoe.draw()
+
+    def _deal_opening_cards(self) -> None:
+        """Deal 2 cards to player and 2 cards to dealer from the shoe."""
+        self.player_hand = [self._draw_card(), self._draw_card()]
+        self.dealer_hand = [self._draw_card(), self._draw_card()]
 
     # ------------------------------------------------------------------
     # Gymnasium API: reset
@@ -158,40 +261,33 @@ class BlackjackEnv(_BASE_CLASS):
         self,
         seed: Optional[int] = None,
         options: Optional[dict] = None,
-    ) -> tuple[tuple[int, int, int], dict]:
+    ) -> tuple[tuple, dict]:
         """
         Start a new hand / episode.
 
-        Parameters
-        ----------
-        seed : int | None
-            Optional new seed for RNG.
-        options : dict | None
-            Unused; accepted for Gymnasium signature compatibility.
-
-        Returns
-        -------
-        observation : tuple[int, int, int]
-            (player_total, dealer_upcard, usable_ace)
-        info : dict
-            Diagnostic dictionary with player_hand and dealer_upcard.
+        If `enable_bet_step=True`, enters 'bet' phase where cards are not yet dealt
+        so agent observes the count and places its bet on the next step().
+        If `enable_bet_step=False` (default), bet is 1.0 and cards are dealt immediately.
         """
         if seed is not None:
             self.np_random = np.random.default_rng(seed)
             self.shoe.set_rng(self.np_random)
 
-        # Shoe preparation (fresh shuffle or penetration check)
+        # Shoe preparation (reshuffle if needed)
         self.shoe.on_hand_start()
 
-        # Deal initial 2 cards to player and 2 cards to dealer
-        self.player_hand = [self._draw_card(), self._draw_card()]
-        self.dealer_hand = [self._draw_card(), self._draw_card()]
+        self.current_bet = 1.0
+        self.player_hand = []
+        self.dealer_hand = []
+
+        if self.enable_bet_step:
+            self.phase = "bet"
+        else:
+            self.phase = "play"
+            self._deal_opening_cards()
 
         obs = self._get_obs()
-        info = {
-            "player_hand": list(self.player_hand),
-            "dealer_upcard": self.dealer_hand[0],
-        }
+        info = self._get_info()
         return obs, info
 
     # ------------------------------------------------------------------
@@ -199,67 +295,121 @@ class BlackjackEnv(_BASE_CLASS):
     # ------------------------------------------------------------------
 
     def step(
-        self, action: int
-    ) -> tuple[tuple[int, int, int], float, bool, bool, dict]:
+        self, action: int | float
+    ) -> tuple[tuple, float, bool, bool, dict]:
         """
-        Take an action (0 = STAND, 1 = HIT).
+        Execute an action.
 
-        Returns
-        -------
-        observation : tuple[int, int, int]
-        reward : float (-1.0, 0.0, +1.0)
-        terminated : bool
-        truncated : bool (always False)
-        info : dict
+        Phases:
+        - In 'bet' phase (when enable_bet_step=True):
+          `action` specifies the bet amount. Cards are dealt, phase shifts to 'play',
+          and reward is 0.0 with terminated=False.
+        - In 'play' phase:
+          `action` is 0 (STAND), 1 (HIT), or 2 (DOUBLE).
         """
-        if action not in (0, 1):
-            raise ValueError(f"Invalid action {action}. Must be 0 (STAND) or 1 (HIT).")
+        # ---- PHASE 1: BETTING STEP -------------------------------------
+        if self.phase == "bet":
+            bet = float(action)
+            self.current_bet = bet
+            self.phase = "play"
+            self._deal_opening_cards()
+
+            obs = self._get_obs()
+            info = self._get_info()
+            return obs, 0.0, False, False, info
+
+        # ---- PHASE 2: PLAYING ACTIONS ----------------------------------
+        action = int(action)
+        legal_actions = self._get_legal_actions()
+
+        if action not in legal_actions:
+            raise ValueError(
+                f"Invalid action {action}. Legal actions in this state are {legal_actions} "
+                f"({[ACTION_NAMES.get(a, str(a)) for a in legal_actions]}). "
+                f"Note: DOUBLE (2) is only permitted on the opening 2-card hand."
+            )
 
         # ---- ACTION 1: HIT ---------------------------------------------
-        if action == 1:
+        if action == ACTION_HIT:
             self.player_hand.append(self._draw_card())
             player_total, usable_ace = hand_value(self.player_hand)
 
             if player_total > 21:
                 # Player busts: episode ends immediately, dealer does NOT draw
-                obs = (int(player_total), int(self.dealer_hand[0]), int(usable_ace))
-                info = {
-                    "player_hand": list(self.player_hand),
+                info = self._get_info()
+                info.update({
                     "dealer_hand": list(self.dealer_hand),
                     "dealer_total": None,
                     "outcome": "loss",
-                }
-                return obs, -1.0, True, False, info
+                })
+                obs = self._get_obs()
+                reward = -1.0 * self.current_bet
+                return obs, float(reward), True, False, info
 
             # Hand continues
             obs = self._get_obs()
-            return obs, 0.0, False, False, {
-                "player_hand": list(self.player_hand),
-                "dealer_upcard": self.dealer_hand[0],
-            }
+            info = self._get_info()
+            return obs, 0.0, False, False, info
+
+        # ---- ACTION 2: DOUBLE ------------------------------------------
+        if action == ACTION_DOUBLE:
+            # DOUBLE doubles the current bet, draws exactly 1 card, then ends turn
+            self.current_bet *= 2.0
+            self.player_hand.append(self._draw_card())
+            player_total, player_usable_ace = hand_value(self.player_hand)
+
+            if player_total > 21:
+                # Busted on double -> lose double bet
+                info = self._get_info()
+                info.update({
+                    "dealer_hand": list(self.dealer_hand),
+                    "dealer_total": None,
+                    "outcome": "loss",
+                })
+                obs = self._get_obs()
+                reward = -1.0 * self.current_bet
+                return obs, float(reward), True, False, info
+
+            # Player did not bust: dealer plays out hand
+            dealer_total, _ = play_dealer_turn(self.dealer_hand, self._draw_card)
+            reward = compute_reward(
+                self.player_hand,
+                self.dealer_hand,
+                player_total,
+                dealer_total,
+                sab=self.sab,
+                bet=self.current_bet,
+            )
+            obs = self._get_obs()
+            info = self._get_info()
+            info.update({
+                "dealer_hand": list(self.dealer_hand),
+                "dealer_total": int(dealer_total),
+                "outcome": determine_outcome(reward),
+            })
+            return obs, float(reward), True, False, info
 
         # ---- ACTION 0: STAND -------------------------------------------
-        # Dealer turn: dealer draws until total >= 17 (stands on soft 17)
+        # Dealer turn: draws until total >= 17 (stands on soft 17)
         dealer_total, _ = play_dealer_turn(self.dealer_hand, self._draw_card)
         player_total, player_usable_ace = hand_value(self.player_hand)
 
-        # Compute outcome and reward
         reward = compute_reward(
             self.player_hand,
             self.dealer_hand,
             player_total,
             dealer_total,
             sab=self.sab,
+            bet=self.current_bet,
         )
 
-        obs = (int(player_total), int(self.dealer_hand[0]), int(player_usable_ace))
-        outcome = determine_outcome(reward)
-        info = {
-            "player_hand": list(self.player_hand),
+        obs = self._get_obs()
+        info = self._get_info()
+        info.update({
             "dealer_hand": list(self.dealer_hand),
             "dealer_total": int(dealer_total),
-            "outcome": outcome,
-        }
+            "outcome": determine_outcome(reward),
+        })
         return obs, float(reward), True, False, info
 
     # ------------------------------------------------------------------
@@ -267,16 +417,18 @@ class BlackjackEnv(_BASE_CLASS):
     # ------------------------------------------------------------------
 
     def render(self) -> str:
-        """Return an ANSI text view of current hand states."""
-        pt, ua = hand_value(self.player_hand)
+        """Return an ANSI text view of current hand states and count information."""
+        pt, ua = hand_value(self.player_hand) if self.player_hand else (0, False)
         dealer_upcard = self.dealer_hand[0] if self.dealer_hand else "?"
         lines = [
-            f"  Player hand : {hand_to_str(self.player_hand)} -> total = {pt}"
-            + (" (usable ace)" if ua else ""),
+            f"  Phase       : {self.phase.upper()}",
+            f"  Player hand : {hand_to_str(self.player_hand)} -> total = {pt}" + (" (usable ace)" if ua else ""),
             f"  Dealer upcard: {card_to_str(dealer_upcard) if isinstance(dealer_upcard, int) else dealer_upcard} (hole hidden)",
+            f"  Current bet : {self.current_bet:.1f} units",
+            f"  Hi-Lo Count : Running={self.shoe.running_count:+d}, True={self.shoe.true_count:+.2f} (bin={self.shoe.true_count_binned:+d})",
+            f"  Shoe Status : {self.shoe.cards_remaining} cards remaining ({self.shoe.penetration_ratio*100:.1f}% dealt)",
         ]
         return "\n".join(lines)
 
     def close(self) -> None:
         pass
-

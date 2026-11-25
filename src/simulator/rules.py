@@ -2,12 +2,23 @@
 src/simulator/rules.py
 ======================
 Blackjack rules, hand valuation, dealer drawing mechanics (Soft 17),
-and reward computation with Sutton & Barto (SAB) natural blackjack handling.
+legal move evaluation, and reward computation with Sutton & Barto (SAB) natural blackjack handling.
 """
 
 from __future__ import annotations
 
 from typing import Callable
+
+# Action Constants
+ACTION_STAND = 0
+ACTION_HIT = 1
+ACTION_DOUBLE = 2
+
+ACTION_NAMES = {
+    ACTION_STAND: "STAND",
+    ACTION_HIT: "HIT",
+    ACTION_DOUBLE: "DOUBLE",
+}
 
 
 def hand_value(hand: list[int]) -> tuple[int, bool]:
@@ -82,32 +93,33 @@ def compute_reward(
     player_total: int,
     dealer_total: int,
     sab: bool = True,
+    bet: float = 1.0,
 ) -> float:
     """
-    Compute end-of-hand reward (+1.0 win, -1.0 loss, 0.0 push).
+    Compute end-of-hand reward (+1.0 win, -1.0 loss, 0.0 push) scaled by `bet`.
 
     Follows Sutton & Barto (sab=True, natural=False) rules matching Gymnasium:
-    - If dealer busts (total > 21): player wins (+1.0).
-    - If sab=True and player has a natural 21 while dealer has non-natural: player wins (+1.0).
+    - If dealer busts (total > 21): player wins (+1.0 * bet).
+    - If sab=True and player has a natural 21 while dealer has non-natural: player wins (+1.0 * bet).
     - If both have natural 21: push (0.0).
     - Otherwise, standard numeric total comparison.
     """
     # 1. Dealer bust
     if dealer_total > 21:
-        return 1.0
+        return 1.0 * bet
 
     # 2. Sutton & Barto natural rule (natural 21 beats 3+ card 21)
     if sab:
         player_nat = is_natural(player_hand)
         dealer_nat = is_natural(dealer_hand)
         if player_nat and not dealer_nat:
-            return 1.0
+            return 1.0 * bet
 
     # 3. Standard total comparison
     if player_total > dealer_total:
-        return 1.0
+        return 1.0 * bet
     elif player_total < dealer_total:
-        return -1.0
+        return -1.0 * bet
     else:
         return 0.0
 
@@ -120,3 +132,13 @@ def determine_outcome(reward: float) -> str:
         return "loss"
     return "push"
 
+
+def get_legal_actions(player_hand: list[int], allow_double: bool = True) -> list[int]:
+    """
+    Return list of legal actions given the current player hand.
+    - STAND (0) and HIT (1) are always legal during play.
+    - DOUBLE (2) is only legal on the opening 2-card hand.
+    """
+    if allow_double and len(player_hand) == 2:
+        return [ACTION_STAND, ACTION_HIT, ACTION_DOUBLE]
+    return [ACTION_STAND, ACTION_HIT]

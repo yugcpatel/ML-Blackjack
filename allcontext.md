@@ -28,11 +28,21 @@
 
 ## 2. EXACT SYSTEM SPECIFICATION & INTERFACE CONTRACT
 
-### A. Environment Import
+### A. Environment Import & Shared Factory
 ```python
-from src.simulator import BlackjackEnv
-# Legacy / alternative:
-# from blackjack_env import BlackjackEnv
+from src.simulator import BlackjackEnv, make_environment
+from src.simulator import ACTION_STAND, ACTION_HIT, ACTION_DOUBLE, card_hilo_value
+
+# Team standard shared factory for Milestone 2:
+env = make_environment(
+    num_decks=6,
+    reshuffle_every_hand=False,
+    penetration=0.25,
+    allow_double=True,
+    card_info="none",        # "none", "hilo", or "exact"
+    enable_bet_step=False,   # True for pre-deal count betting
+    seed=42,
+)
 ```
 
 ### B. Class Constructor Signature
@@ -45,17 +55,39 @@ BlackjackEnv(
     natural: bool = False,           # Kept False (if True, pays +1.5; Sutton & Barto use +1.0)
     seed: int | None = None,         # Global seed for NumPy Generator
     penetration: float = 0.25,       # Reshuffle when remaining cards <= 25% of shoe
+    card_info: str = "none",         # "none", "hilo" (binned [-6,+6]), "exact" (inventory)
+    allow_double: bool = True,      # False for M1; True for M2
+    enable_bet_step: bool = False,   # True to start with pre-deal betting phase
+    allowed_bets: list | None = None,# [1, 2, 3, 4, 5] default
 )
 ```
 
-### C. State / Observation Space: 3-Tuple of Python `int`s
-$$\mathcal{S} = (s_{\text{player}}, s_{\text{dealer}}, s_{\text{usable\_ace}})$$
+### C. State / Observation Space Options
+Depending on `card_info`, observation space is:
+1. `card_info="none"`: 3-tuple `(player_total, dealer_upcard, usable_ace)` (Milestone 1 contract)
+2. `card_info="hilo"`: 4-tuple `(player_total, dealer_upcard, usable_ace, true_count_binned)` where `true_count_binned` is an integer in $[-6, +6]$.
+3. `card_info="exact"`: 4-tuple `(player_total, dealer_upcard, usable_ace, remaining_cards_tuple)` where `remaining_cards_tuple` is a 10-tuple of integers counting cards remaining for ranks 1..10.
 
 | State Element | Type | Valid Range | Physical Meaning |
 |---|---|---|---|
 | `player_total` | `int` | `4` to `21` (up to `31` on bust) | Sum of player's cards with Aces counted optimally. |
 | `dealer_upcard` | `int` | `1` to `10` | Face-up card of the dealer (`1` = Ace, `2-9` = numbers, `10` = 10/J/Q/K). |
 | `usable_ace` | `int` | `0` or `1` | `1` if player holds an Ace counted as 11 without busting; `0` otherwise. |
+| `true_count_binned` | `int` | `-6` to `+6` | Binned Hi-Lo true count (in `"hilo"` mode). |
+| `remaining_cards_tuple` | `tuple[int, ...]` | Length 10 | Exact inventory of ranks 1 through 10 (in `"exact"` mode). |
+
+### D. Actions & Legal Move Masking
+- `ACTION_STAND = 0`: Stick. Dealer plays out hand under S17 rules.
+- `ACTION_HIT = 1`: Draw one card.
+- `ACTION_DOUBLE = 2`: Double bet, draw exactly 1 card, and terminate hand immediately. Only legal on the opening 2-card hand!
+- In `info["legal_actions"]`: list of currently legal action ints (e.g. `[0, 1, 2]` on initial deal; `[0, 1]` after a hit).
+- In `info["action_mask"]`: binary mask of length 3 (e.g. `[1, 1, 1]` or `[1, 1, 0]`). Q-learning must take $\max_{a \in \text{legal}} Q(s', a)$.
+
+### E. Pre-deal Betting Step (`enable_bet_step=True`)
+When enabled, each hand has two phases:
+1. `reset()` returns the count observation and `info["phase"] == "bet"`. Player and dealer hands have not yet been dealt.
+2. `step(bet_amount)` places the bet, deals the cards, and shifts to `phase == "play"`, returning reward 0.0.
+3. Subsequent `step(action)` calls take `STAND`, `HIT`, or `DOUBLE`, with final reward scaled by `bet_amount`.
 
 #### Tabular Indexing Formula (For Persons 2 & 3)
 Because all observation elements are integers, Q-tables can be directly indexed:

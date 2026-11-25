@@ -2,7 +2,7 @@
 src/simulator/deck.py
 =====================
 Deck and Shoe management supporting infinite drawing, single-deck reshuffling,
-and persistent multi-deck shoes with penetration thresholds.
+and persistent multi-deck shoes with card counting (Hi-Lo) and exact card tracking.
 """
 
 from __future__ import annotations
@@ -17,21 +17,22 @@ if _PROJECT_ROOT not in sys.path:
 import numpy as np
 from typing import Optional
 
-from src.simulator.card import CARD_VALUES, SINGLE_DECK
+from src.simulator.card import CARD_VALUES, SINGLE_DECK, card_hilo_value
 
 
 class Shoe:
     """
-    Card shoe supporting finite multi-deck shoes and infinite replacement drawing.
+    Card shoe supporting finite multi-deck shoes, card counting (Hi-Lo),
+    exact remaining card tracking, and infinite replacement drawing.
 
     Parameters
     ----------
     num_decks : int
-        Number of standard 52-card decks in the shoe (default 1).
+        Number of standard 52-card decks in the shoe (default 6 for M2, 1 for M1).
     reshuffle_every_hand : bool
         If True, re-builds and shuffles the full shoe on every hand reset.
-        If False, persists the shoe across hands and reshuffles only when
-        remaining cards fall below `penetration * total_cards`.
+        If False (default for M2), persists the shoe across hands and reshuffles
+        only when remaining cards fall to or below `penetration * total_cards`.
     infinite_deck : bool
         If True, draws cards uniformly with replacement from the 13 card values,
         mirroring Gymnasium Blackjack-v1 exact statistical behavior.
@@ -43,8 +44,8 @@ class Shoe:
 
     def __init__(
         self,
-        num_decks: int = 1,
-        reshuffle_every_hand: bool = True,
+        num_decks: int = 6,
+        reshuffle_every_hand: bool = False,
         infinite_deck: bool = False,
         penetration: float = 0.25,
         rng: Optional[np.random.Generator] = None,
@@ -58,6 +59,11 @@ class Shoe:
         self._cards: list[int] = []
         self._pointer: int = 0
 
+        # Card counting state
+        self.running_count: int = 0
+        # Rank counts remaining: index 1..10 (index 0 unused)
+        self.rank_counts: list[int] = [0] * 11
+
         self.rebuild_shoe()
 
     def set_rng(self, rng: np.random.Generator) -> None:
@@ -65,19 +71,31 @@ class Shoe:
         self.rng = rng
 
     def rebuild_shoe(self) -> None:
-        """Reconstruct and shuffle a fresh finite shoe."""
+        """Reconstruct and shuffle a fresh finite shoe and reset card counts."""
         if self.infinite_deck:
             self._cards = []
             self._pointer = 0
+            self.running_count = 0
+            self.rank_counts = [0] * 11
             return
 
         self._cards = list(SINGLE_DECK) * self.num_decks
         self.rng.shuffle(self._cards)
         self._pointer = 0
 
+        # Reset counts for fresh shoe
+        self.running_count = 0
+        # In a standard deck: ranks 1-9 have 4 per deck; rank 10 has 16 (10, J, Q, K)
+        self.rank_counts = [0] * 11
+        for rank in range(1, 10):
+            self.rank_counts[rank] = 4 * self.num_decks
+        self.rank_counts[10] = 16 * self.num_decks
+
     @property
     def cards_total(self) -> int:
-        """Total capacity of the finite shoe."""
+        """Total capacity of the shoe in cards (e.g., 52 * 6 = 312)."""
+        if self.infinite_deck:
+            return float("inf")  # type: ignore[return-value]
         return len(self._cards)
 
     @property
@@ -88,11 +106,50 @@ class Shoe:
         return len(self._cards) - self._pointer
 
     @property
+    def decks_remaining(self) -> float:
+        """Estimated number of 52-card decks remaining in the shoe (minimum 0.5 to prevent division by zero)."""
+        if self.infinite_deck:
+            return float(self.num_decks)
+        return max(0.5, self.cards_remaining / 52.0)
+
+    @property
     def penetration_ratio(self) -> float:
         """Fraction of shoe cards dealt so far (0.0 = fresh, 1.0 = empty)."""
         if self.infinite_deck or len(self._cards) == 0:
             return 0.0
         return self._pointer / len(self._cards)
+
+    @property
+    def true_count(self) -> float:
+        """
+        True count computed as Running Count / Decks Remaining.
+        Returns 0.0 in infinite deck mode.
+        """
+        if self.infinite_deck:
+            return 0.0
+        return self.running_count / self.decks_remaining
+
+    @property
+    def true_count_binned(self) -> int:
+        """
+        True count rounded to the nearest integer and clamped to the range [-6, +6].
+        Provides 13 discrete bins (-6, -5, ..., 0, ..., +5, +6) for tabular and DQN state spaces.
+        """
+        if self.infinite_deck:
+            return 0
+        tc = round(self.true_count)
+        return int(max(-6, min(6, tc)))
+
+    @property
+    def remaining_cards_tuple(self) -> tuple[int, ...]:
+        """
+        10-tuple representing the exact remaining count of each rank [1, 2, ..., 10] in the shoe.
+        (Rank 1 is Ace, Ranks 2-9 are numbers, Rank 10 includes 10, J, Q, K).
+        """
+        if self.infinite_deck:
+            # Theoretical infinite distribution
+            return (4 * self.num_decks,) * 9 + (16 * self.num_decks,)
+        return tuple(self.rank_counts[1:11])
 
     def on_hand_start(self) -> None:
         """Prepare the shoe for a new hand: reshuffles if configured or needed."""
@@ -107,9 +164,10 @@ class Shoe:
                 self.rebuild_shoe()
 
     def draw(self) -> int:
-        """Draw one card from the shoe (or infinitely with replacement)."""
+        """Draw one card from the shoe, updating running count and remaining rank counts."""
         if self.infinite_deck:
-            return int(self.rng.choice(CARD_VALUES))
+            card = int(self.rng.choice(CARD_VALUES))
+            return card
 
         # Finite shoe safeguard
         if self._pointer >= len(self._cards):
@@ -117,4 +175,10 @@ class Shoe:
 
         card = self._cards[self._pointer]
         self._pointer += 1
+
+        # Update card counting and inventory
+        self.running_count += card_hilo_value(card)
+        if self.rank_counts[card] > 0:
+            self.rank_counts[card] -= 1
+
         return card
