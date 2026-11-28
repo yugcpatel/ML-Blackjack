@@ -13,7 +13,7 @@ from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
 from src.baseline_policies import basic_strategy_policy
-from src.q_learning import QLearningAgent
+from src.q_learning.q_learning_m1 import QLearningAgent
 
 DEALER_CARDS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1]
 DEALER_LABELS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"]
@@ -24,7 +24,7 @@ UNVISITED, STAND, HIT = 0, 1, 2
 GRAY, STAND_COLOR, HIT_COLOR = "#d0d0d0", "#56b4e9", "#e69f00"
 AGREE_COLOR, DIFF_COLOR = "#f2f2f2", "#d55e00"
 
-RESULTS_DIR = Path("results/q_learning")
+RESULTS_DIR = Path("results/q_learning_m1")
 
 
 def load_history(results_dir: Path) -> tuple[list[int], list[float]]:
@@ -172,10 +172,10 @@ def main() -> None:
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
     parser.add_argument("--figures-dir", type=Path, default=None)
     args = parser.parse_args()
-    figures_dir = args.results_dir / "figures"
+    figures_dir = args.figures_dir or args.results_dir / "figures"
 
-    print("Saved learning curve:", plot_learning_curve(args.res_dir if hasattr(args, 'res_dir') else args.results_dir, figures_dir))
-    print("Saved policy heat map:", plot_policy_heatmap(args.res_dir if hasattr(args, 'res_dir') else args.results_dir, figures_dir))
+    print("Saved learning curve:", plot_learning_curve(args.results_dir, figures_dir))
+    print("Saved policy heat map:", plot_policy_heatmap(args.results_dir, figures_dir))
 
 
 if __name__ == "__main__":

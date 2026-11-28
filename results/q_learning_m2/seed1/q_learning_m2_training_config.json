@@ -1,0 +1,22 @@
+{
+  "algorithm": "Q-learning (off-policy TD control), stand/hit/double, no card information",
+  "training": {
+    "episodes": 3000000,
+    "alpha": 0.005,
+    "epsilon": 0.1,
+    "gamma": 1.0,
+    "seed": 1,
+    "log_every": 100000
+  },
+  "environment": {
+    "num_decks": 6,
+    "reshuffle_every_hand": false,
+    "penetration": 0.25,
+    "sab": true,
+    "natural": false,
+    "card_info": "none",
+    "allow_double": true,
+    "enable_bet_step": false
+  },
+  "training_seconds": 101.5728499
+}

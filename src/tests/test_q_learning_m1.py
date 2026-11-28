@@ -5,9 +5,9 @@ import sys
 import numpy as np
 import pytest
 
-from src.q_learning import QLearningAgent, QLearningConfig, train
+from src.q_learning.q_learning_m1 import QLearningAgent, QLearningConfig, train
 from src.simulator import BlackjackEnv
-import src.train_q_learning as cli
+import src.q_learning.train_q_learning_m1 as cli
 
 
 class FakeGame:

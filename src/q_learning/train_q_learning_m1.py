@@ -10,7 +10,7 @@ import time
 import numpy as np
 
 from src.baseline_policies import basic_strategy_policy, dealer_mimic_policy, random_policy
-from src.q_learning import QLearningAgent, QLearningConfig, train
+from src.q_learning.q_learning_m1 import QLearningAgent, QLearningConfig, train
 from src.simulator import BlackjackEnv
 
 
@@ -65,7 +65,7 @@ def main() -> None:
     parser.add_argument("--log-every", type=int, default=50_000)
     parser.add_argument("--eval-episodes", type=int, default=200_000)
     parser.add_argument("--eval-seed", type=int, default=2026)
-    parser.add_argument("--output-dir", type=Path, default=Path("results/q_learning"))
+    parser.add_argument("--output-dir", type=Path, default=Path("results/q_learning_m1"))
     parser.add_argument("--no-sab", dest="sab", action="store_false", help="Turn OFF SAB natural rules (they are ON by default)")
     args = parser.parse_args()
 
