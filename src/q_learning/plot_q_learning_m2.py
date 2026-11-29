@@ -12,7 +12,7 @@ import numpy as np
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
-from src.q_learning.q_learning_m2 import DOUBLE, HIT, STAND, QLearningAgentM2
+from src.q_learning.q_learning_m2 import COUNT_SHIFT, DOUBLE, HIT, STAND, QLearningAgentM2
 
 DEALER_CARDS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1]          # 1 = Ace, shown last
 DEALER_LABELS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"]
@@ -95,6 +95,13 @@ def plot_learning_curve(run_dirs: list[Path], figures_dir: Path) -> Path:
     return path
 
 
+def slice_by_count(agent, count):
+    """Cut a Hi-Lo agent down to one count, so it looks like a 'none' agent."""
+    view = QLearningAgentM2(alpha=agent.alpha, epsilon=agent.epsilon, gamma=agent.gamma)
+    view.q_table = agent.q_table[:, :, :, count + COUNT_SHIFT, :].copy()
+    return view
+
+
 def policy_cells(agent, ace, totals):
     grid = np.zeros((len(totals), len(DEALER_CARDS)), dtype=int)
     letters = [["" for _ in DEALER_CARDS] for _ in totals]
@@ -134,8 +141,12 @@ def draw_panel(ax, grid, colors, totals, letters):
                 ax.text(c, r, letters[r][c], ha="center", va="center", fontsize=8)
 
 
-def plot_policy_map(run_dir: Path, figures_dir: Path) -> Path:
+def plot_policy_map(run_dir: Path, figures_dir: Path, count=None) -> Path:
     agent, meta = QLearningAgentM2.load(run_dir / "q_learning_m2.npz")
+    suffix = ""
+    if agent.q_table.ndim == 5:        # a Hi-Lo table
+        agent = slice_by_count(agent, count if count is not None else 0)
+        suffix = f"_count{count if count is not None else 0:+d}"
     cfg = meta["training"]
     colors = [GRAY, STAND_COLOR, HIT_COLOR, DOUBLE_COLOR]
 
@@ -164,7 +175,7 @@ def plot_policy_map(run_dir: Path, figures_dir: Path) -> Path:
     fig.tight_layout(rect=(0, 0.06, 1, 0.96))
 
     figures_dir.mkdir(parents=True, exist_ok=True)
-    path = figures_dir / "policy_map_m2.png"
+    path = figures_dir / f"policy_map_m2{suffix}.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path

@@ -1,0 +1,84 @@
+{
+  "training_metadata": {
+    "algorithm": "Q-learning (off-policy TD control), stand/hit/double, card info: hilo",
+    "training": {
+      "episodes": 3000000,
+      "alpha": 0.005,
+      "epsilon": 0.1,
+      "gamma": 1.0,
+      "seed": 1,
+      "log_every": 100000
+    },
+    "environment": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": false,
+      "card_info": "hilo",
+      "allow_double": true,
+      "enable_bet_step": false
+    },
+    "training_seconds": 119.2456592
+  },
+  "evaluation": {
+    "episodes_per_policy": 200000,
+    "seed": 2026,
+    "q_epsilon": 0.0,
+    "note": "Single-seed preliminary results. ci95 only reflects luck in the test hands. basic_strategy_no_double is hit/stand only, so it is not a fair benchmark for a player who can double."
+  },
+  "policies": {
+    "random": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 56679,
+      "losses": 135212,
+      "ties": 8109,
+      "win_rate": 0.283395,
+      "loss_rate": 0.67606,
+      "tie_rate": 0.040545,
+      "double_rate": 0.0,
+      "average_reward": -0.392665,
+      "ci95": 0.003932888347113632
+    },
+    "dealer_mimic": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 82494,
+      "losses": 97371,
+      "ties": 20135,
+      "win_rate": 0.41247,
+      "loss_rate": 0.486855,
+      "tie_rate": 0.100675,
+      "double_rate": 0.0,
+      "average_reward": -0.074385,
+      "ci95": 0.004143423014013196
+    },
+    "basic_strategy_no_double": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 86528,
+      "losses": 95241,
+      "ties": 18231,
+      "win_rate": 0.43264,
+      "loss_rate": 0.476205,
+      "tie_rate": 0.091155,
+      "double_rate": 0.0,
+      "average_reward": -0.043565,
+      "ci95": 0.004173803986725563
+    },
+    "q_learning_m2": {
+      "episodes": 200000,
+      "seed": 2026,
+      "wins": 86158,
+      "losses": 96087,
+      "ties": 17755,
+      "win_rate": 0.43079,
+      "loss_rate": 0.480435,
+      "tie_rate": 0.088775,
+      "double_rate": 0.04028,
+      "average_reward": -0.047965,
+      "ci95": 0.0044310835382951426
+    }
+  }
+}

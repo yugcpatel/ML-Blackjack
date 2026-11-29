@@ -28,7 +28,8 @@ def describe_environment(env) -> dict:
 
 
 def hit_stand_only(policy):
-    return lambda state, legal, rng: policy(state, rng)
+    # The old baselines only understand (total, dealer card, usable ace), so hide the count from them.
+    return lambda state, legal, rng: policy(state[:3], rng)
 
 
 def evaluate(env, policy, episodes: int, seed: int) -> dict:
@@ -79,21 +80,24 @@ def main() -> None:
     parser.add_argument("--log-every", type=int, default=100_000)
     parser.add_argument("--eval-episodes", type=int, default=200_000)
     parser.add_argument("--eval-seed", type=int, default=2026)
-    parser.add_argument("--output-dir", type=Path, default=Path("results/q_learning_m2"))
+    parser.add_argument("--card-info", choices=["none", "hilo"], default="none")
+    parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--no-sab", dest="sab", action="store_false",
                         help="Turn OFF SAB natural rules (they are ON by default)")
     args = parser.parse_args()
+    if args.output_dir is None:
+        args.output_dir = Path("results/q_learning_m2" if args.card_info == "none" else "results/q_learning_m2_hilo")
 
     config = QLearningConfigM2(
         args.episodes, args.alpha, args.epsilon, args.gamma, args.seed, args.log_every,
     )
-    env = make_environment(card_info="none", sab=args.sab, seed=args.seed)
-    print(f"Training Q-learning (stand/hit/double) for {config.episodes:,} hands...", flush=True)
+    env = make_environment(card_info=args.card_info, sab=args.sab, seed=args.seed)
+    print(f"Training Q-learning (stand/hit/double, card info: {args.card_info}) for {config.episodes:,} hands...", flush=True)
     start = time.perf_counter()
     agent, history = train(env, config)
     training_seconds = time.perf_counter() - start
     metadata = {
-        "algorithm": "Q-learning (off-policy TD control), stand/hit/double, no card information",
+        "algorithm": f"Q-learning (off-policy TD control), stand/hit/double, card info: {args.card_info}",
         "training": asdict(config),
         "environment": describe_environment(env),
         "training_seconds": training_seconds,
@@ -118,7 +122,7 @@ def main() -> None:
     }
     results = {}
     for name, policy in policies.items():
-        eval_env = make_environment(card_info="none", sab=args.sab, seed=args.eval_seed)
+        eval_env = make_environment(card_info=args.card_info, sab=args.sab, seed=args.eval_seed)
         results[name] = evaluate(eval_env, policy, args.eval_episodes, args.eval_seed)
         eval_env.close()
         row = results[name]

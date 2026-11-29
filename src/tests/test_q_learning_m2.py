@@ -7,7 +7,7 @@ import pytest
 
 from src.baseline_policies import dealer_mimic_policy
 from src.q_learning.q_learning_m2 import (
-    DOUBLE, QLearningAgentM2, QLearningConfigM2, TABLE_SHAPE, to_state, train,
+    DOUBLE, HIT, STAND, QLearningAgentM2, QLearningConfigM2, TABLE_SHAPE, to_state, train,
 )
 from src.simulator import make_environment
 import src.q_learning.train_q_learning_m2 as cli
@@ -44,6 +44,7 @@ class FakeGame:
         reward = 1.0 if done else 0.0
         return states[self.step_number - 1], reward, done, False, {"legal_actions": self._legal()}
 
+
 # The table and the state
 def test_table_has_three_moves_and_starts_empty():
     agent = QLearningAgentM2()
@@ -57,6 +58,7 @@ def test_to_state_makes_plain_ints():
     assert state == (12, 10, 1)
     assert all(type(x) is int for x in state)
     assert to_state((np.int64(12), np.int64(10), np.int64(0))) == (12, 10, 0)
+
 
 # Choosing moves
 def test_best_action_ignores_illegal_moves():
@@ -87,7 +89,8 @@ def test_random_moves_stay_legal_and_match_epsilon(legal, greedy_action, epsilon
     rate = np.mean(np.array(actions) == greedy_action)
     assert rate == pytest.approx(1 - epsilon + epsilon / len(legal), abs=0.015)
 
-# The Update
+
+# The update
 def test_update_at_end_of_hand_uses_only_the_reward():
     agent = QLearningAgentM2(alpha=0.1, gamma=1.0)
     agent.update((15, 10, 0), DOUBLE, 2.0, (0, 0, 0), [0, 1], True)
@@ -117,12 +120,13 @@ def test_update_mid_hand_only_looks_at_legal_next_moves():
 def test_value_flows_backward_one_step_per_hand(episodes, expected):
     env = FakeGame()
     config = QLearningConfigM2(episodes=episodes, alpha=1.0, epsilon=0.0,
-                            gamma=1.0, seed=7, log_every=10)
+                               gamma=1.0, seed=7, log_every=10)
     agent, history = train(env, config)
     first, middle, last = expected
     assert agent.q_table[12, 10, 1, 0] == pytest.approx(first)
     assert agent.q_table[13, 10, 1, 0] == pytest.approx(middle)
     assert agent.q_table[17, 10, 0, 0] == pytest.approx(last)
+
 
 # Training
 def test_training_plays_the_right_number_of_hands_and_counts_doubles():
@@ -139,9 +143,9 @@ def test_training_plays_the_right_number_of_hands_and_counts_doubles():
     assert env.actions.count(DOUBLE) > 0                 # it did try doubling
 
 
-def test_training_refuses_card_information_for_now():
+def test_training_refuses_exact_card_information():
     env = FakeGame()
-    env.card_info = "hilo"
+    env.card_info = "exact"
     with pytest.raises(ValueError):
         train(env, QLearningConfigM2(episodes=1))
 
@@ -167,7 +171,8 @@ def test_same_seed_gives_the_same_table():
     assert history_a == history_b
     assert np.count_nonzero(first.q_table) > 50
 
-# Saving, testing a player
+
+# Saving and loading
 def test_save_and_load_keep_everything(tmp_path):
     agent = QLearningAgentM2(alpha=0.02, epsilon=0.3, gamma=0.9)
     agent.q_table = np.random.default_rng(1).normal(size=agent.q_table.shape)
@@ -177,9 +182,11 @@ def test_save_and_load_keep_everything(tmp_path):
     loaded, metadata = QLearningAgentM2.load(path)
     np.testing.assert_array_equal(loaded.q_table, agent.q_table)
     assert (loaded.alpha, loaded.epsilon, loaded.gamma) == (0.02, 0.3, 0.9)
+    assert loaded.card_info == "none"
     assert metadata == {"note": "hello"}
 
 
+# Testing a player
 def test_evaluate_counts_wins_losses_and_ties():
     stand = lambda state, legal, rng: 0
     result = cli.evaluate(FakeGame(), stand, episodes=5, seed=3)
@@ -216,7 +223,8 @@ def test_hit_stand_only_wrapper_passes_the_old_baselines_through():
     assert wrapped((12, 10, 0), [0, 1, 2], rng) == 1
     assert wrapped((18, 10, 0), [0, 1], rng) == 0
 
-# The game rules and the whole script
+
+# The game rules
 def test_environment_is_the_shared_six_deck_game():
     env = make_environment(card_info="none")
     assert cli.describe_environment(env) == {
@@ -232,12 +240,69 @@ def test_environment_is_the_shared_six_deck_game():
     env.close()
 
 
-def run_cli(monkeypatch, output, sab):
+# Hi-Lo card information
+def test_hilo_table_has_a_count_dimension():
+    agent = QLearningAgentM2(card_info="hilo")
+    assert agent.q_table.shape == (32, 11, 2, 13, 3)
+    assert not agent.q_table.any()
+    with pytest.raises(ValueError):
+        QLearningAgentM2(card_info="exact")
+
+
+@pytest.mark.parametrize("count, position", [(-6, 0), (-1, 5), (0, 6), (3, 9), (6, 12)])
+def test_to_state_shifts_the_count_to_a_table_position(count, position):
+    assert to_state((12, 10, 1, count)) == (12, 10, 1, position)
+
+
+@pytest.mark.parametrize("count", [-7, 7, 13])
+def test_to_state_rejects_a_count_outside_the_expected_range(count):
+    with pytest.raises(ValueError):
+        to_state((12, 10, 1, count))
+
+
+def test_update_and_best_action_keep_each_count_separate():
+    agent = QLearningAgentM2(alpha=1.0, card_info="hilo")
+    low, high = (12, 10, 0, 3), (12, 10, 0, 9)           # the same hand at two different counts
+    agent.update(low, HIT, 1.0, (0, 0, 0, 0), [0, 1], True)
+    agent.update(high, STAND, 1.0, (0, 0, 0, 0), [0, 1], True)
+    assert agent.best_action(low, [0, 1]) == HIT
+    assert agent.best_action(high, [0, 1]) == STAND
+    assert np.count_nonzero(agent.q_table) == 2
+
+
+def test_hilo_agent_saves_and_loads_with_its_card_info(tmp_path):
+    agent = QLearningAgentM2(card_info="hilo")
+    agent.q_table = np.random.default_rng(1).normal(size=agent.q_table.shape)
+    agent.save(tmp_path / "hilo.npz", {"note": "hi-lo"})
+    loaded, metadata = QLearningAgentM2.load(tmp_path / "hilo.npz")
+    assert loaded.card_info == "hilo"
+    assert loaded.q_table.shape == (32, 11, 2, 13, 3)
+    np.testing.assert_array_equal(loaded.q_table, agent.q_table)
+
+
+def test_training_on_the_real_hilo_game_uses_the_count():
+    env = make_environment(card_info="hilo", seed=3)
+    agent, history = train(env, QLearningConfigM2(episodes=3000, epsilon=0.3, seed=3, log_every=1000))
+    env.close()
+    assert agent.card_info == "hilo"
+    counts_visited = agent.q_table.any(axis=(0, 1, 2, 4))      # one yes/no per count position
+    assert counts_visited.sum() > 1
+
+
+def test_hit_stand_only_wrapper_hides_the_count_from_the_old_baselines():
+    seen = []
+    wrapped = cli.hit_stand_only(lambda state, rng: seen.append(state) or 0)
+    wrapped((12, 10, 0, 6), [0, 1], np.random.default_rng(0))
+    assert seen == [(12, 10, 0)]
+
+
+# The whole command-line script
+def run_cli(monkeypatch, output, sab, card_info="none"):
     args = [
         "train_q_learning_m2.py", "--episodes", "60", "--alpha", "0.02",
         "--epsilon", "0.3", "--gamma", "0.9", "--seed", "11",
         "--log-every", "20", "--eval-episodes", "30", "--eval-seed", "25",
-        "--output-dir", str(output),
+        "--card-info", card_info, "--output-dir", str(output),
     ]
     if not sab:
         args.append("--no-sab")
@@ -277,3 +342,26 @@ def test_command_line_run_saves_everything_and_is_repeatable(tmp_path, monkeypat
         r["training_metadata"].pop("training_seconds")
     assert again == report
 
+
+def test_hilo_command_line_run_saves_a_hilo_agent_and_baselines_match_the_plain_run(tmp_path, monkeypatch):
+    run_cli(monkeypatch, tmp_path / "plain", True, card_info="none")
+    run_cli(monkeypatch, tmp_path / "hilo", True, card_info="hilo")
+
+    agent, metadata = QLearningAgentM2.load(tmp_path / "hilo" / "q_learning_m2.npz")
+    assert agent.card_info == "hilo"
+    assert metadata["environment"]["card_info"] == "hilo"
+
+    plain = json.loads((tmp_path / "plain" / "q_learning_m2_results.json").read_text())["policies"]
+    hilo = json.loads((tmp_path / "hilo" / "q_learning_m2_results.json").read_text())["policies"]
+    # The baselines ignore the count and play the same cards, so their results must be identical.
+    for name in ("random", "dealer_mimic", "basic_strategy_no_double"):
+        assert plain[name] == hilo[name]
+
+
+def test_hilo_results_go_to_their_own_folder_by_default(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["train_q_learning_m2.py", "--episodes", "40", "--log-every", "20",
+                                      "--eval-episodes", "20", "--card-info", "hilo"])
+    cli.main()
+    assert (tmp_path / "results" / "q_learning_m2_hilo" / "q_learning_m2.npz").exists()
+    assert not (tmp_path / "results" / "q_learning_m2").exists()

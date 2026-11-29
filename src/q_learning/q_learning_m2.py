@@ -8,9 +8,24 @@ import numpy as np
 
 STAND, HIT, DOUBLE = 0, 1, 2
 NUM_ACTIONS = 3
-TABLE_SHAPE = (32, 11, 2, NUM_ACTIONS)   # (player total, dealer card, usable ace, move)
 
-State = tuple[int, int, int]
+# The game reports the Hi-Lo count as -6 ... +6. A table has no position -3,
+# so we add COUNT_SHIFT to turn it into a position 0 ... 12.
+COUNT_SHIFT = 6
+NUM_COUNT_BINS = 13
+
+State = tuple[int, ...]
+
+
+def table_shape(card_info: str) -> tuple[int, ...]:
+    if card_info == "none":
+        return (32, 11, 2, NUM_ACTIONS)                   # (player total, dealer card, usable ace, move)
+    if card_info == "hilo":
+        return (32, 11, 2, NUM_COUNT_BINS, NUM_ACTIONS)   # the same, plus the Hi-Lo count
+    raise ValueError(f"card_info must be 'none' or 'hilo', not {card_info!r}")
+
+
+TABLE_SHAPE = table_shape("none")
 
 
 @dataclass(frozen=True)
@@ -24,20 +39,27 @@ class QLearningConfigM2:
 
 
 def to_state(obs) -> State:
-    return (int(obs[0]), int(obs[1]), int(obs[2]))
+    state = (int(obs[0]), int(obs[1]), int(obs[2]))
+    if len(obs) == 4:                                     # the game also gave us the Hi-Lo count
+        count_position = int(obs[3]) + COUNT_SHIFT
+        if not 0 <= count_position < NUM_COUNT_BINS:
+            raise ValueError(f"Hi-Lo count {obs[3]} is outside the expected range -6 to +6")
+        state += (count_position,)
+    return state
 
 
 class QLearningAgentM2:
-    def __init__(self, alpha: float = 0.005, epsilon: float = 0.1, gamma: float = 1.0) -> None:
+    def __init__(self, alpha: float = 0.005, epsilon: float = 0.1, gamma: float = 1.0,
+                 card_info: str = "none") -> None:
         self.alpha = alpha
         self.epsilon = epsilon
         self.gamma = gamma
-        self.q_table = np.zeros(TABLE_SHAPE, dtype=np.float64)
+        self.card_info = card_info
+        self.q_table = np.zeros(table_shape(card_info), dtype=np.float64)
 
     def best_action(self, state: State, legal: list[int]) -> int:
-        total, dealer, ace = state
         scores = np.full(NUM_ACTIONS, -np.inf)
-        scores[legal] = self.q_table[total, dealer, ace][legal]
+        scores[legal] = self.q_table[state][legal]
         return int(np.argmax(scores))
 
     def choose_action(self, state: State, legal: list[int], rng: np.random.Generator) -> int:
@@ -46,19 +68,18 @@ class QLearningAgentM2:
         return self.best_action(state, legal)
 
     def update(self, state, action, reward, next_state, next_legal, done) -> None:
-        key = (state[0], state[1], state[2], action)
+        key = tuple(state) + (action,)
         if done:
             target = reward
         else:
-            next_scores = self.q_table[next_state[0], next_state[1], next_state[2]]
-            target = reward + self.gamma * next_scores[next_legal].max()
+            target = reward + self.gamma * self.q_table[tuple(next_state)][next_legal].max()
         self.q_table[key] += self.alpha * (target - self.q_table[key])
 
     def save(self, path, metadata: dict | None = None) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        settings = {"alpha": self.alpha, "epsilon": self.epsilon,
-                    "gamma": self.gamma, "metadata": metadata or {}}
+        settings = {"alpha": self.alpha, "epsilon": self.epsilon, "gamma": self.gamma,
+                    "card_info": self.card_info, "metadata": metadata or {}}
         np.savez_compressed(path, q_table=self.q_table,
                             settings=np.array(json.dumps(settings)))
 
@@ -66,16 +87,20 @@ class QLearningAgentM2:
     def load(cls, path):
         with np.load(path, allow_pickle=False) as data:
             settings = json.loads(str(data["settings"].item()))
-            agent = cls(settings["alpha"], settings["epsilon"], settings["gamma"])
-            agent.q_table = data["q_table"].astype(np.float64)
+            card_info = settings.get("card_info", "none")   # older saved files have no card_info
+            agent = cls(settings["alpha"], settings["epsilon"], settings["gamma"], card_info)
+            q_table = data["q_table"].astype(np.float64)
+            if q_table.shape != agent.q_table.shape:
+                raise ValueError("Saved table does not match its card_info setting")
+            agent.q_table = q_table
         return agent, settings["metadata"]
 
 
 def train(env, config: QLearningConfigM2) -> tuple[QLearningAgentM2, list[dict]]:
-    if env.card_info != "none":
-        raise ValueError("This version only supports card_info='none'.")
+    if env.card_info not in ("none", "hilo"):
+        raise ValueError("This version supports card_info='none' or 'hilo'.")
 
-    agent = QLearningAgentM2(config.alpha, config.epsilon, config.gamma)
+    agent = QLearningAgentM2(config.alpha, config.epsilon, config.gamma, card_info=env.card_info)
     rng = np.random.default_rng(config.seed)
 
     history = []
