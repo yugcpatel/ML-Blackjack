@@ -76,14 +76,17 @@ Depending on `card_info`, observation space is:
 | `true_count_binned` | `int` | `-6` to `+6` | Binned Hi-Lo true count (in `"hilo"` mode). |
 | `remaining_cards_tuple` | `tuple[int, ...]` | Length 10 | Exact inventory of ranks 1 through 10 (in `"exact"` mode). |
 
-### D. Actions & Legal Move Masking
+### D. Dealer Hole Card Transparency Rule
+In realistic casino Blackjack, the dealer's face-down card (the hole card) is **hidden**. The simulator **does not** count the hole card when cards are dealt. The count features (`running_count`, `true_count_binned`, and `remaining_cards_tuple`) only reflect visible cards: the player's cards and the dealer's face-up card. The hole card is only turned over and added to the count when the dealer begins their turn (or when the round terminates on player bust).
+
+### E. Actions & Legal Move Masking
 - `ACTION_STAND = 0`: Stick. Dealer plays out hand under S17 rules.
 - `ACTION_HIT = 1`: Draw one card.
 - `ACTION_DOUBLE = 2`: Double bet, draw exactly 1 card, and terminate hand immediately. Only legal on the opening 2-card hand!
 - In `info["legal_actions"]`: list of currently legal action ints (e.g. `[0, 1, 2]` on initial deal; `[0, 1]` after a hit).
 - In `info["action_mask"]`: binary mask of length 3 (e.g. `[1, 1, 1]` or `[1, 1, 0]`). Q-learning must take $\max_{a \in \text{legal}} Q(s', a)$.
 
-### E. Pre-deal Betting Step (`enable_bet_step=True`)
+### F. Pre-deal Betting Step (`enable_bet_step=True`)
 When enabled, each hand has two phases:
 1. `reset()` returns the count observation and `info["phase"] == "bet"`. Player and dealer hands have not yet been dealt.
 2. `step(bet_amount)` places the bet, deals the cards, and shifts to `phase == "play"`, returning reward 0.0.

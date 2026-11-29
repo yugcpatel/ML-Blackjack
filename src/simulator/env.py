@@ -182,6 +182,7 @@ class BlackjackEnv(_BASE_CLASS):
         # Game state
         self.player_hand: list[int] = []
         self.dealer_hand: list[int] = []
+        self._dealer_hole_card_revealed: bool = True
         self.current_bet: float = 1.0
         self.phase: str = "play"  # "bet" or "play"
 
@@ -233,6 +234,7 @@ class BlackjackEnv(_BASE_CLASS):
         return {
             "player_hand": list(self.player_hand),
             "dealer_upcard": self.dealer_hand[0] if self.dealer_hand else 0,
+            "dealer_hole_card_revealed": self._dealer_hole_card_revealed,
             "legal_actions": legal,
             "action_mask": self._get_action_mask(),
             "phase": self.phase,
@@ -244,14 +246,27 @@ class BlackjackEnv(_BASE_CLASS):
             "penetration": float(self.shoe.penetration_ratio),
         }
 
-    def _draw_card(self) -> int:
+    def _draw_card(self, visible: bool = True) -> int:
         """Draw one card from the shoe."""
-        return self.shoe.draw()
+        return self.shoe.draw(visible=visible)
 
     def _deal_opening_cards(self) -> None:
-        """Deal 2 cards to player and 2 cards to dealer from the shoe."""
-        self.player_hand = [self._draw_card(), self._draw_card()]
-        self.dealer_hand = [self._draw_card(), self._draw_card()]
+        """
+        Deal 2 cards to player (both face up) and 2 cards to dealer
+        (1 upcard face up, 1 hole card face down).
+        The dealer's hole card is not counted until turned over.
+        """
+        self.player_hand = [self._draw_card(visible=True), self._draw_card(visible=True)]
+        upcard = self._draw_card(visible=True)
+        hole_card = self._draw_card(visible=False)
+        self.dealer_hand = [upcard, hole_card]
+        self._dealer_hole_card_revealed = False
+
+    def _reveal_dealer_hole_card(self) -> None:
+        """Turn over and count the dealer's face-down hole card if not already revealed."""
+        if not self._dealer_hole_card_revealed and len(self.dealer_hand) >= 2:
+            self.shoe.reveal_card(self.dealer_hand[1])
+            self._dealer_hole_card_revealed = True
 
     # ------------------------------------------------------------------
     # Gymnasium API: reset
@@ -273,12 +288,17 @@ class BlackjackEnv(_BASE_CLASS):
             self.np_random = np.random.default_rng(seed)
             self.shoe.set_rng(self.np_random)
 
+        # If previous hand ended abnormally before hole card was revealed, reveal it now
+        if not self._dealer_hole_card_revealed and len(self.dealer_hand) >= 2:
+            self._reveal_dealer_hole_card()
+
         # Shoe preparation (reshuffle if needed)
         self.shoe.on_hand_start()
 
         self.current_bet = 1.0
         self.player_hand = []
         self.dealer_hand = []
+        self._dealer_hole_card_revealed = True
 
         if self.enable_bet_step:
             self.phase = "bet"
@@ -331,11 +351,12 @@ class BlackjackEnv(_BASE_CLASS):
 
         # ---- ACTION 1: HIT ---------------------------------------------
         if action == ACTION_HIT:
-            self.player_hand.append(self._draw_card())
+            self.player_hand.append(self._draw_card(visible=True))
             player_total, usable_ace = hand_value(self.player_hand)
 
             if player_total > 21:
-                # Player busts: episode ends immediately, dealer does NOT draw
+                # Player busts: episode ends immediately, dealer turns over hole card
+                self._reveal_dealer_hole_card()
                 info = self._get_info()
                 info.update({
                     "dealer_hand": list(self.dealer_hand),
@@ -346,7 +367,7 @@ class BlackjackEnv(_BASE_CLASS):
                 reward = -1.0 * self.current_bet
                 return obs, float(reward), True, False, info
 
-            # Hand continues
+            # Hand continues: dealer hole card remains hidden
             obs = self._get_obs()
             info = self._get_info()
             return obs, 0.0, False, False, info
@@ -355,11 +376,12 @@ class BlackjackEnv(_BASE_CLASS):
         if action == ACTION_DOUBLE:
             # DOUBLE doubles the current bet, draws exactly 1 card, then ends turn
             self.current_bet *= 2.0
-            self.player_hand.append(self._draw_card())
+            self.player_hand.append(self._draw_card(visible=True))
             player_total, player_usable_ace = hand_value(self.player_hand)
 
             if player_total > 21:
-                # Busted on double -> lose double bet
+                # Busted on double -> lose double bet, dealer turns over hole card
+                self._reveal_dealer_hole_card()
                 info = self._get_info()
                 info.update({
                     "dealer_hand": list(self.dealer_hand),
@@ -370,7 +392,8 @@ class BlackjackEnv(_BASE_CLASS):
                 reward = -1.0 * self.current_bet
                 return obs, float(reward), True, False, info
 
-            # Player did not bust: dealer plays out hand
+            # Player did not bust: dealer turns over hole card and plays out hand
+            self._reveal_dealer_hole_card()
             dealer_total, _ = play_dealer_turn(self.dealer_hand, self._draw_card)
             reward = compute_reward(
                 self.player_hand,
@@ -390,7 +413,8 @@ class BlackjackEnv(_BASE_CLASS):
             return obs, float(reward), True, False, info
 
         # ---- ACTION 0: STAND -------------------------------------------
-        # Dealer turn: draws until total >= 17 (stands on soft 17)
+        # Dealer turn: turns over hole card, draws until total >= 17 (stands on soft 17)
+        self._reveal_dealer_hole_card()
         dealer_total, _ = play_dealer_turn(self.dealer_hand, self._draw_card)
         player_total, player_usable_ace = hand_value(self.player_hand)
 

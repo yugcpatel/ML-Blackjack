@@ -204,12 +204,76 @@ class TestHiLoCountingCalculations:
         for c in [1, 10]:
             assert card_hilo_value(c) == -1
 
-    def test_running_count_tracks_dealt_cards(self):
+    def test_running_count_ignores_hidden_hole_card_until_revealed(self):
         env = make_environment(seed=42)
         env.reset()
-        cards_dealt = env.player_hand + env.dealer_hand
-        expected_rc = sum(card_hilo_value(c) for c in cards_dealt)
-        assert env.shoe.running_count == expected_rc
+        # Opening deal: only player's hand and dealer's upcard are visible
+        visible_cards = env.player_hand + [env.dealer_hand[0]]
+        expected_rc_opening = sum(card_hilo_value(c) for c in visible_cards)
+        assert env.shoe.running_count == expected_rc_opening, (
+            "Dealer face-down card must NOT be counted on the initial deal!"
+        )
+        assert env._dealer_hole_card_revealed is False
+
+        # If the hole card has a non-zero Hi-Lo value, verify it is not in the count
+        hole_card = env.dealer_hand[1]
+        if card_hilo_value(hole_card) != 0:
+            full_deal_rc = sum(card_hilo_value(c) for c in env.player_hand + env.dealer_hand)
+            assert env.shoe.running_count != full_deal_rc
+
+        # When dealer plays (e.g. player stands), hole card is turned over and counted
+        env.step(ACTION_STAND)
+        assert env._dealer_hole_card_revealed is True
+        # Now all cards dealt (including hole card and dealer hits) are counted
+        all_cards = env.player_hand + env.dealer_hand
+        assert env.shoe.running_count == sum(card_hilo_value(c) for c in all_cards)
+
+    def test_hole_card_remains_hidden_on_hit_without_bust(self):
+        env = make_environment(seed=10)
+        env.reset()
+        assert env._dealer_hole_card_revealed is False
+        opening_rc = env.shoe.running_count
+
+        obs, r, done, _, info = env.step(ACTION_HIT)
+        if not done:
+            # Hole card must still be hidden and uncounted
+            assert env._dealer_hole_card_revealed is False
+            assert info["dealer_hole_card_revealed"] is False
+            # Running count should only have added the newly drawn player card
+            hit_card = env.player_hand[-1]
+            assert env.shoe.running_count == opening_rc + card_hilo_value(hit_card)
+
+    def test_hole_card_revealed_on_bust(self):
+        env = make_environment(seed=5)
+        env.reset()
+        # Force a hand that will bust on hit
+        done = False
+        while not done:
+            _, _, done, _, info = env.step(ACTION_HIT)
+        # When hand terminates (either bust or stand), hole card must be revealed
+        assert env._dealer_hole_card_revealed is True
+        assert "dealer_hand" in info
+        all_cards = env.player_hand + env.dealer_hand
+        assert env.shoe.running_count == sum(card_hilo_value(c) for c in all_cards)
+
+    def test_exact_inventory_keeps_hole_card_unseen_until_revealed(self):
+        env = make_environment(card_info="exact", seed=42)
+        obs, info = env.reset()
+        hole_card = env.dealer_hand[1]
+        # In exact mode, obs[3] is the 10-tuple of remaining rank counts
+        # The hole card's rank must still be in the unrevealed counts (not deducted yet)
+        initial_count_for_hole_rank = (4 * 6) if hole_card < 10 else (16 * 6)
+        # Deductions so far should ONLY be visible cards of that rank
+        visible_cards = env.player_hand + [env.dealer_hand[0]]
+        visible_rank_count = visible_cards.count(hole_card)
+        expected_unseen = initial_count_for_hole_rank - visible_rank_count
+        assert obs[3][hole_card - 1] == expected_unseen
+
+        # When player stands, hole card is revealed and now deducted
+        obs_term, _, _, _, _ = env.step(ACTION_STAND)
+        all_cards = env.player_hand + env.dealer_hand
+        all_rank_count = all_cards.count(hole_card)
+        assert obs_term[3][hole_card - 1] == initial_count_for_hole_rank - all_rank_count
 
     def test_true_count_binning_clamps_correctly(self):
         env = make_environment()

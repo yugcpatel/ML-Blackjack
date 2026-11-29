@@ -58,6 +58,7 @@ class Shoe:
 
         self._cards: list[int] = []
         self._pointer: int = 0
+        self._unrevealed_cards: list[int] = []
 
         # Card counting state
         self.running_count: int = 0
@@ -72,6 +73,7 @@ class Shoe:
 
     def rebuild_shoe(self) -> None:
         """Reconstruct and shuffle a fresh finite shoe and reset card counts."""
+        self._unrevealed_cards = []
         if self.infinite_deck:
             self._cards = []
             self._pointer = 0
@@ -106,11 +108,18 @@ class Shoe:
         return len(self._cards) - self._pointer
 
     @property
+    def cards_unseen(self) -> int:
+        """Number of unseen cards (undealt in shoe + unrevealed face-down on table)."""
+        if self.infinite_deck:
+            return float("inf")  # type: ignore[return-value]
+        return (len(self._cards) - self._pointer) + len(self._unrevealed_cards)
+
+    @property
     def decks_remaining(self) -> float:
-        """Estimated number of 52-card decks remaining in the shoe (minimum 0.5 to prevent division by zero)."""
+        """Estimated number of 52-card decks remaining among unseen cards (minimum 0.5)."""
         if self.infinite_deck:
             return float(self.num_decks)
-        return max(0.5, self.cards_remaining / 52.0)
+        return max(0.5, self.cards_unseen / 52.0)
 
     @property
     def penetration_ratio(self) -> float:
@@ -163,10 +172,24 @@ class Shoe:
             if self.cards_remaining <= len(self._cards) * self.penetration:
                 self.rebuild_shoe()
 
-    def draw(self) -> int:
-        """Draw one card from the shoe, updating running count and remaining rank counts."""
+    def draw(self, visible: bool = True) -> int:
+        """
+        Draw one card from the shoe.
+
+        Parameters
+        ----------
+        visible : bool
+            If True (default), the card is visible/exposed and counted immediately.
+            If False (e.g. dealer's hole card), the card is drawn from the shoe
+            but held unrevealed: it is NOT added to running_count or deducted from
+            rank_counts until reveal_card() is called.
+        """
         if self.infinite_deck:
             card = int(self.rng.choice(CARD_VALUES))
+            if visible:
+                self.reveal_card(card)
+            else:
+                self._unrevealed_cards.append(card)
             return card
 
         # Finite shoe safeguard
@@ -176,9 +199,22 @@ class Shoe:
         card = self._cards[self._pointer]
         self._pointer += 1
 
-        # Update card counting and inventory
+        if visible:
+            self.reveal_card(card)
+        else:
+            self._unrevealed_cards.append(card)
+
+        return card
+
+    def reveal_card(self, card: int) -> None:
+        """
+        Register a card as exposed/turned over.
+        Adds its Hi-Lo value to running_count and deducts it from rank_counts.
+        """
+        if card in self._unrevealed_cards:
+            self._unrevealed_cards.remove(card)
         self.running_count += card_hilo_value(card)
         if self.rank_counts[card] > 0:
             self.rank_counts[card] -= 1
 
-        return card
+    count_card = reveal_card
