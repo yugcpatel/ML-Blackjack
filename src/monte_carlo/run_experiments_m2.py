@@ -26,7 +26,7 @@ from src.monte_carlo.monte_carlo_m2 import (
     play_hand,
     train as train_mc,
 )
-from src.q_learning.q_learning_m2 import to_state as q_learning_state
+from src.q_learning import q_learning_m2
 from src.simulator import ACTION_DOUBLE, ACTION_NAMES, make_environment
 
 SEEDS = (42, 101, 2026, 777, 999)
@@ -40,7 +40,7 @@ SUPPORTED_LEVELS = {
     "dealer_mimic": INFO_LEVELS,
     "basic_strategy": INFO_LEVELS,
     "monte_carlo": CARD_LEVELS,
-    "q_learning": ("none",),
+    "q_learning": CARD_LEVELS,
     "dqn": INFO_LEVELS,
 }
 COUNT_BLIND = {"random", "dealer_mimic", "basic_strategy"}
@@ -101,6 +101,20 @@ def evaluation_seed(seed: int) -> int:
     return int(np.random.SeedSequence([seed, 2]).generate_state(1)[0])
 
 
+def q_learning_hilo_supported(seed: int) -> bool:
+    """Recognize the current trainer's explicit rejection before starting the matrix."""
+    condition = Condition("q_learning", "hilo")
+    config = q_learning_m2.QLearningConfigM2(episodes=1, seed=seed)
+    with condition.environment(seed) as env:
+        try:
+            q_learning_m2.train(env, config)
+        except ValueError as error:
+            if str(error) == "This version only supports card_info='none'.":
+                return False
+            raise
+    return True
+
+
 def evaluate_tabular(env, policy, hands: int, seed: int, bet_mode: str, deviations: bool):
     rng = np.random.default_rng(seed)
     wins = losses = ties = doubles = 0
@@ -156,10 +170,10 @@ def train_and_evaluate(condition: Condition, parameters: dict, run_dir: Path) ->
                 config = MonteCarloConfigM2(episodes=train_hands, seed=seed, log_every=log_every)
                 agent, history = train_mc(env, config, condition.betting)
             elif agent_name == "q_learning":
-                from src.q_learning.q_learning_m2 import QLearningConfigM2, train
-
-                config = QLearningConfigM2(episodes=train_hands, seed=seed, log_every=log_every)
-                agent, history = train(env, config)
+                config = q_learning_m2.QLearningConfigM2(
+                    episodes=train_hands, seed=seed, log_every=log_every,
+                )
+                agent, history = q_learning_m2.train(env, config)
             else:
                 from src.dqn.dqn_m2 import DQNConfigM2, train
 
@@ -185,7 +199,7 @@ def train_and_evaluate(condition: Condition, parameters: dict, run_dir: Path) ->
                 if agent_name == "monte_carlo":
                     return agent.greedy_action(obs, legal)
                 if agent_name == "q_learning":
-                    return agent.best_action(q_learning_state(obs), legal)
+                    return agent.best_action(q_learning_m2.to_state(obs), legal)
                 if agent_name == "basic_strategy":
                     return basic_strategy_action(obs, legal)
                 if agent_name == "dealer_mimic":
@@ -354,6 +368,14 @@ def main() -> None:
         for level in args.card_info:
             if level not in SUPPORTED_LEVELS[agent]:
                 skipped.append({"agent": agent, "card_info": level, "reason": "unsupported by agent"})
+                continue
+            if (
+                agent == "q_learning" and level == "hilo"
+                and not q_learning_hilo_supported(args.seeds[0])
+            ):
+                reason = "the current Q-learning trainer only supports card_info='none'"
+                skipped.append({"agent": agent, "card_info": level, "reason": reason})
+                print(f"Skipping Q-learning Hi-Lo because {reason}.", flush=True)
                 continue
             conditions.append(Condition(agent, level))
             if agent == "monte_carlo" and level == "hilo" and not args.fixed_only:

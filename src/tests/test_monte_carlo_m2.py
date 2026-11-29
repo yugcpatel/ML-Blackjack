@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import sys
+
 import numpy as np
 import pytest
 
@@ -14,9 +17,11 @@ from src.monte_carlo.monte_carlo_m2 import (
 from src.monte_carlo.run_experiments_m2 import (
     Condition,
     evaluate_tabular,
+    main,
     summarize,
     summarize_deviations,
 )
+from src.q_learning import q_learning_m2
 from src.simulator import ACTION_DOUBLE, ACTION_HIT, ACTION_STAND
 
 
@@ -102,3 +107,38 @@ def test_interval_and_deviation_support_are_seed_based():
     assert change["seeds_observing_state"] == 2
     assert change["seeds_with_deviation"] == 1
     assert change["deviation_fraction"] == bins[0]["deviation_fraction"] == 0.25
+
+
+@pytest.mark.parametrize("supports_hilo", [False, True])
+def test_runner_includes_q_learning_hilo_when_available(supports_hilo, tmp_path, monkeypatch):
+    class CountAwareAgent:
+        def save(self, path, metadata):
+            path.write_text(json.dumps(metadata), encoding="utf-8")
+
+        def best_action(self, state, legal):
+            assert len(state) == 4 and -6 <= state[3] <= 6
+            assert ACTION_STAND in legal
+            return ACTION_STAND
+
+    def train_q_learning(env, config):
+        assert env.card_info == "hilo"
+        assert not env.enable_bet_step
+        if not supports_hilo:
+            raise ValueError("This version only supports card_info='none'.")
+        return CountAwareAgent(), [{"episode": config.episodes}]
+
+    monkeypatch.setattr(q_learning_m2, "train", train_q_learning)
+    monkeypatch.setattr(q_learning_m2, "to_state", tuple)
+    monkeypatch.setattr(sys, "argv", [
+        "run_experiments_m2", "--agents", "monte_carlo", "q_learning",
+        "--card-info", "hilo", "--fixed-only", "--seeds", "42", "101",
+        "--train-hands", "5", "--eval-hands", "5", "--output-dir", str(tmp_path),
+    ])
+
+    main()
+
+    report = json.loads((tmp_path / "experiment_summary.json").read_text(encoding="utf-8"))
+    agents = {row["agent"] for row in report["conditions"]}
+    assert "monte_carlo" in agents
+    assert ("q_learning" in agents) == supports_hilo
+    assert any(row["agent"] == "q_learning" for row in report["skipped"]) != supports_hilo
