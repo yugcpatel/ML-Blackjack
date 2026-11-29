@@ -1,0 +1,43 @@
+{
+  "parameters": {
+    "protocol_version": 1,
+    "condition": {
+      "agent": "monte_carlo",
+      "card_info": "none",
+      "betting": "fixed"
+    },
+    "rules": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": false,
+      "allow_double": true
+    },
+    "seed": 999,
+    "training_hands": 1000000,
+    "evaluation_hands": 100000,
+    "log_every": 50000,
+    "device": "cpu"
+  },
+  "training": {
+    "episodes": 1000000,
+    "epsilon": 0.1,
+    "gamma": 1.0,
+    "seed": 999,
+    "log_every": 50000
+  },
+  "evaluation": {
+    "episodes": 100000,
+    "seed": 904275871,
+    "wins": 43017,
+    "losses": 48446,
+    "ties": 8537,
+    "win_rate": 0.43017,
+    "loss_rate": 0.48446,
+    "tie_rate": 0.08537,
+    "double_rate": 0.09382,
+    "average_bet": 1.0,
+    "average_reward": -0.04104
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "parameters": {
+    "protocol_version": 1,
+    "condition": {
+      "agent": "monte_carlo",
+      "card_info": "hilo",
+      "betting": "fixed"
+    },
+    "rules": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": false,
+      "allow_double": true
+    },
+    "seed": 42,
+    "training_hands": 1000000,
+    "evaluation_hands": 100000,
+    "log_every": 50000,
+    "device": "cpu"
+  },
+  "training": {
+    "episodes": 1000000,
+    "epsilon": 0.1,
+    "gamma": 1.0,
+    "seed": 42,
+    "log_every": 50000
+  },
+  "evaluation": {
+    "episodes": 100000,
+    "seed": 955475868,
+    "wins": 42810,
+    "losses": 48714,
+    "ties": 8476,
+    "win_rate": 0.4281,
+    "loss_rate": 0.48714,
+    "tie_rate": 0.08476,
+    "double_rate": 0.09502,
+    "average_bet": 1.0,
+    "average_reward": -0.04707
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "parameters": {
+    "protocol_version": 1,
+    "condition": {
+      "agent": "random",
+      "card_info": "exact",
+      "betting": "fixed"
+    },
+    "rules": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": false,
+      "allow_double": true
+    },
+    "seed": 999,
+    "training_hands": 0,
+    "evaluation_hands": 100000,
+    "log_every": 50000,
+    "device": "cpu"
+  },
+  "training": null,
+  "evaluation": {
+    "episodes": 100000,
+    "seed": 904275871,
+    "wins": 28400,
+    "losses": 67154,
+    "ties": 4446,
+    "win_rate": 0.284,
+    "loss_rate": 0.67154,
+    "tie_rate": 0.04446,
+    "double_rate": 0.33367,
+    "average_bet": 1.0,
+    "average_reward": -0.51311
+  }
+}

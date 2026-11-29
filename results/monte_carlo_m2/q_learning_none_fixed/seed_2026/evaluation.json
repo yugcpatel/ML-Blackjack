@@ -1,0 +1,44 @@
+{
+  "parameters": {
+    "protocol_version": 1,
+    "condition": {
+      "agent": "q_learning",
+      "card_info": "none",
+      "betting": "fixed"
+    },
+    "rules": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": false,
+      "allow_double": true
+    },
+    "seed": 2026,
+    "training_hands": 1000000,
+    "evaluation_hands": 100000,
+    "log_every": 50000,
+    "device": "cpu"
+  },
+  "training": {
+    "episodes": 1000000,
+    "alpha": 0.005,
+    "epsilon": 0.1,
+    "gamma": 1.0,
+    "seed": 2026,
+    "log_every": 50000
+  },
+  "evaluation": {
+    "episodes": 100000,
+    "seed": 4291099476,
+    "wins": 43110,
+    "losses": 47944,
+    "ties": 8946,
+    "win_rate": 0.4311,
+    "loss_rate": 0.47944,
+    "tie_rate": 0.08946,
+    "double_rate": 0.03024,
+    "average_bet": 1.0,
+    "average_reward": -0.04415
+  }
+}
