@@ -117,6 +117,51 @@ Saves `results/figures/learning_curve.png` and `policy_heatmap.png`. The heatmap
 shows the greedy MC policy, basic strategy, and their differences for hard and
 soft hands. Use `--figures-dir` to save figures elsewhere.
 
+## Milestone 2 DQN comparison
+
+The PyTorch DQN accepts `none`, Hi-Lo, and exact remaining-card observations,
+uses the simulator's legal-action list for STAND/HIT/DOUBLE masking, and can
+learn a 1–5 unit bet before cards are dealt. Run the multi-seed comparison with:
+
+```bash
+python -m src.dqn.train_dqn_m2
+```
+
+By default this trains five seeds for 1,000,000 hands each, evaluates 100,000
+hands per trained seed, and writes model checkpoints and result/config/history
+files. Use `--episodes`, `--eval-episodes`, `--train-seeds`, `--eval-seeds`,
+`--models`, and `--output-dir` to adjust the run.
+
+To match the existing three-seed Milestone 2 Q-learning runs and create the
+requested comparison results and figures:
+
+```bash
+python -m src.dqn.train_dqn_m2 --models dqn_none_fixed_bet --skip-q \
+  --episodes 3000000 --eval-episodes 200000 \
+  --train-seeds 1 2 3 --eval-seeds 2026 2026 2026 \
+  --log-every 100000 --output-dir results/dqn_m2
+python -m src.dqn.plot_dqn_m2
+```
+
+The plotting command reads the saved Q-learning runs under
+`results/q_learning_m2/seed1..seed3`, writes the combined
+`results/dqn_m2/dqn_m2_results.json`, and saves reward, learning-curve, and
+policy-comparison figures under `results/dqn_m2/figures/`. Monte Carlo is
+excluded here because the available Monte Carlo checkpoint uses Milestone 1
+rules (one deck, hit/stand only), not the Milestone 2 game.
+
+The current saved comparison uses 300,000 DQN training hands per seed versus
+3,000,000 Q-learning hands per seed, with 200,000 evaluation hands for both.
+The figures and JSON report state this budget difference; treat the result as
+preliminary rather than a training-budget-matched algorithm comparison.
+
+The Q-learning implementation currently supports only `card_info="none"` and
+fixed one-unit bets; the report compares it only with the DQN's none-information,
+fixed-bet run. DQN learned-bet results are reported separately. For count-aware
+DQN runs, training starts before the deal and a DQN-side tracker builds public
+Hi-Lo/exact features from exposed cards. This avoids using the simulator's
+post-deal count of the dealer's hidden card without modifying the simulator.
+
 ## Tests and simulator validation
 
 ```bash
