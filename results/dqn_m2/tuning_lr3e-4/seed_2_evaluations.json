@@ -1,0 +1,65 @@
+{
+  "training_seed": 2,
+  "evaluation_seeds": [
+    2026,
+    2027,
+    2028
+  ],
+  "evaluation_hands_per_seed": 200000,
+  "runs": [
+    {
+      "training_seed": 2,
+      "evaluation_seed": 2026,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2026,
+        "wins": 83385,
+        "losses": 97764,
+        "ties": 18851,
+        "win_rate": 0.416925,
+        "loss_rate": 0.48882,
+        "tie_rate": 0.094255,
+        "double_rate": 0.05605,
+        "average_bet": 1.0,
+        "average_reward": -0.062985,
+        "ci95_per_hand": 0.004505480887407936
+      }
+    },
+    {
+      "training_seed": 2,
+      "evaluation_seed": 2027,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2027,
+        "wins": 83086,
+        "losses": 97868,
+        "ties": 19046,
+        "win_rate": 0.41543,
+        "loss_rate": 0.48934,
+        "tie_rate": 0.09523,
+        "double_rate": 0.055245,
+        "average_bet": 1.0,
+        "average_reward": -0.065905,
+        "ci95_per_hand": 0.00449795772845497
+      }
+    },
+    {
+      "training_seed": 2,
+      "evaluation_seed": 2028,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2028,
+        "wins": 83014,
+        "losses": 98175,
+        "ties": 18811,
+        "win_rate": 0.41507,
+        "loss_rate": 0.490875,
+        "tie_rate": 0.094055,
+        "double_rate": 0.055,
+        "average_bet": 1.0,
+        "average_reward": -0.067725,
+        "ci95_per_hand": 0.004498698137749965
+      }
+    }
+  ]
+}

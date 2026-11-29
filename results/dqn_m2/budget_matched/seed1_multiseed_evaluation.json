@@ -1,0 +1,122 @@
+{
+  "training_seed": 1,
+  "evaluation_seeds": [
+    2026,
+    2027,
+    2028
+  ],
+  "episodes_per_seed": 200000,
+  "runs": [
+    {
+      "model": "dqn_pytorch",
+      "training_seed": 1,
+      "evaluation_seed": 2026,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2026,
+        "wins": 83048,
+        "losses": 98089,
+        "ties": 18863,
+        "win_rate": 0.41524,
+        "loss_rate": 0.490445,
+        "tie_rate": 0.094315,
+        "double_rate": 0.182435,
+        "average_bet": 1.0,
+        "average_reward": -0.061335,
+        "ci95_per_hand": 0.005211855267121508
+      }
+    },
+    {
+      "model": "dqn_pytorch",
+      "training_seed": 1,
+      "evaluation_seed": 2027,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2027,
+        "wins": 82636,
+        "losses": 98330,
+        "ties": 19034,
+        "win_rate": 0.41318,
+        "loss_rate": 0.49165,
+        "tie_rate": 0.09517,
+        "double_rate": 0.183425,
+        "average_bet": 1.0,
+        "average_reward": -0.065765,
+        "ci95_per_hand": 0.005212807769657174
+      }
+    },
+    {
+      "model": "dqn_pytorch",
+      "training_seed": 1,
+      "evaluation_seed": 2028,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2028,
+        "wins": 82675,
+        "losses": 98494,
+        "ties": 18831,
+        "win_rate": 0.413375,
+        "loss_rate": 0.49247,
+        "tie_rate": 0.094155,
+        "double_rate": 0.183385,
+        "average_bet": 1.0,
+        "average_reward": -0.06757,
+        "ci95_per_hand": 0.00521672013628111
+      }
+    },
+    {
+      "model": "q_learning",
+      "training_seed": 1,
+      "evaluation_seed": 2026,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2026,
+        "wins": 86221,
+        "losses": 95381,
+        "ties": 18398,
+        "win_rate": 0.431105,
+        "loss_rate": 0.476905,
+        "tie_rate": 0.09199,
+        "double_rate": 0.035355,
+        "average_reward": -0.037525,
+        "ci95": 0.004394525599310465
+      }
+    },
+    {
+      "model": "q_learning",
+      "training_seed": 1,
+      "evaluation_seed": 2027,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2027,
+        "wins": 86006,
+        "losses": 95493,
+        "ties": 18501,
+        "win_rate": 0.43003,
+        "loss_rate": 0.477465,
+        "tie_rate": 0.092505,
+        "double_rate": 0.036375,
+        "average_reward": -0.03971,
+        "ci95": 0.0043989297800950625
+      }
+    },
+    {
+      "model": "q_learning",
+      "training_seed": 1,
+      "evaluation_seed": 2028,
+      "evaluation": {
+        "episodes": 200000,
+        "seed": 2028,
+        "wins": 86496,
+        "losses": 95227,
+        "ties": 18277,
+        "win_rate": 0.43248,
+        "loss_rate": 0.476135,
+        "tie_rate": 0.091385,
+        "double_rate": 0.035395,
+        "average_reward": -0.035865,
+        "ci95": 0.0043964742082371186
+      }
+    }
+  ]
+}
