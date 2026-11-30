@@ -363,5 +363,5 @@ def test_hilo_results_go_to_their_own_folder_by_default(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["train_q_learning_m2.py", "--episodes", "40", "--log-every", "20",
                                       "--eval-episodes", "20", "--card-info", "hilo"])
     cli.main()
-    assert (tmp_path / "results" / "q_learning_m2_hilo" / "q_learning_m2.npz").exists()
-    assert not (tmp_path / "results" / "q_learning_m2").exists()
+    assert (tmp_path / "results" / "q_learning_m2" / "q_learning_m2_hilo" / "q_learning_m2.npz").exists()
+    assert not (tmp_path / "results" / "q_learning_m2" / "q_learning_m2").exists()

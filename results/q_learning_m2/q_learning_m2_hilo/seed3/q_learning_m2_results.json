@@ -6,7 +6,7 @@
       "alpha": 0.005,
       "epsilon": 0.1,
       "gamma": 1.0,
-      "seed": 2,
+      "seed": 3,
       "log_every": 100000
     },
     "environment": {
@@ -19,7 +19,7 @@
       "allow_double": true,
       "enable_bet_step": false
     },
-    "training_seconds": 121.20462669999999
+    "training_seconds": 116.9750398
   },
   "evaluation": {
     "episodes_per_policy": 200000,
@@ -70,15 +70,15 @@
     "q_learning_m2": {
       "episodes": 200000,
       "seed": 2026,
-      "wins": 85689,
-      "losses": 96482,
-      "ties": 17829,
-      "win_rate": 0.428445,
-      "loss_rate": 0.48241,
-      "tie_rate": 0.089145,
-      "double_rate": 0.04072,
-      "average_reward": -0.053265,
-      "ci95": 0.004430419134393291
+      "wins": 86050,
+      "losses": 96173,
+      "ties": 17777,
+      "win_rate": 0.43025,
+      "loss_rate": 0.480865,
+      "tie_rate": 0.088885,
+      "double_rate": 0.045025,
+      "average_reward": -0.047295,
+      "ci95": 0.004458662227460586
     }
   }
 }

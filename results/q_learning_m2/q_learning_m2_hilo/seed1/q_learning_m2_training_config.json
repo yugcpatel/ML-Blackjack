@@ -5,7 +5,7 @@
     "alpha": 0.005,
     "epsilon": 0.1,
     "gamma": 1.0,
-    "seed": 3,
+    "seed": 1,
     "log_every": 100000
   },
   "environment": {
@@ -18,5 +18,5 @@
     "allow_double": true,
     "enable_bet_step": false
   },
-  "training_seconds": 121.07294619999999
+  "training_seconds": 118.9332105
 }

@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 NONE_DIR = Path("results/q_learning_m2")
-HILO_DIR = Path("results/q_learning_m2_hilo")
+HILO_DIR = Path("results/q_learning_m2/q_learning_m2_hilo")
 OUT_DIR = Path("results/q_learning_m2/figures")
 
 

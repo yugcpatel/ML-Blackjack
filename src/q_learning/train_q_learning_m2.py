@@ -86,7 +86,7 @@ def main() -> None:
                         help="Turn OFF SAB natural rules (they are ON by default)")
     args = parser.parse_args()
     if args.output_dir is None:
-        args.output_dir = Path("results/q_learning_m2" if args.card_info == "none" else "results/q_learning_m2_hilo")
+        args.output_dir = Path("results/q_learning_m2/q_learning_m2" if args.card_info == "none" else "results/q_learning_m2/q_learning_m2_hilo")
 
     config = QLearningConfigM2(
         args.episodes, args.alpha, args.epsilon, args.gamma, args.seed, args.log_every,
