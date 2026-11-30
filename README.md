@@ -132,8 +132,8 @@ hands per trained seed, and writes model checkpoints and result/config/history
 files. Use `--episodes`, `--eval-episodes`, `--train-seeds`, `--eval-seeds`,
 `--models`, and `--output-dir` to adjust the run.
 
-To match the existing three-seed Milestone 2 Q-learning runs and create the
-requested comparison results and figures:
+The following command is retained for the earlier three-seed, none-information
+DQN-versus-Q comparison:
 
 ```bash
 python -m src.dqn.train_dqn_m2 --models dqn_none_fixed_bet --skip-q \
@@ -143,24 +143,50 @@ python -m src.dqn.train_dqn_m2 --models dqn_none_fixed_bet --skip-q \
 python -m src.dqn.plot_dqn_m2
 ```
 
-The plotting command reads the saved Q-learning runs under
-`results/q_learning_m2/seed1..seed3`, writes the combined
-`results/dqn_m2/dqn_m2_results.json`, and saves reward, learning-curve, and
-policy-comparison figures under `results/dqn_m2/figures/`. Monte Carlo is
-excluded here because the available Monte Carlo checkpoint uses Milestone 1
-rules (one deck, hit/stand only), not the Milestone 2 game.
+The current three-agent fixed-bet comparison is generated from the saved
+Milestone 2 evaluations with:
 
-The current saved comparison uses 300,000 DQN training hands per seed versus
-3,000,000 Q-learning hands per seed, with 200,000 evaluation hands for both.
-The figures and JSON report state this budget difference; treat the result as
-preliminary rather than a training-budget-matched algorithm comparison.
+```bash
+python -m src.dqn.plot_agent_comparison_m2
+```
 
-The Q-learning implementation currently supports only `card_info="none"` and
-fixed one-unit bets; the report compares it only with the DQN's none-information,
-fixed-bet run. DQN learned-bet results are reported separately. For count-aware
-DQN runs, training starts before the deal and a DQN-side tracker builds public
-Hi-Lo/exact features from exposed cards. This avoids using the simulator's
-post-deal count of the dealer's hidden card without modifying the simulator.
+It reads the standardized five-seed DQN, Q-learning, and Monte Carlo results
+from `results/monte_carlo_m2/` and the additional Q-learning Hi-Lo runs from
+`results/dqn_m2/comparison_data/`. It writes
+`results/dqn_m2/agent_comparison_m2.json` and saves
+`agent_return_comparison_m2.png`, `outcome_rates_m2.png`,
+`learning_curves_m2.png`, `policy_map_none_m2.png`, and
+`policy_map_hilo_tc_0_m2.png` under `results/dqn_m2/figures/`.
+
+The learning curves show mean training reward and DOUBLE rate across seeds
+with 95% confidence bands; training reward includes exploration, and line
+lengths reflect each condition's training budget. The policy maps show the
+greedy opening decision for reference seed 42, with Hi-Lo maps fixed at count
+bin zero. Gray cells mark unvisited tabular states. Exact-card DQN is not
+projected onto these two-dimensional maps because the policy also depends on
+the ten-rank shoe inventory.
+
+All conditions use the six-deck persistent shoe, `sab=True`, DOUBLE, fixed
+one-unit bets, and 100,000 evaluation hands per seed. The seed list is
+`[42, 101, 2026, 777, 999]`; return confidence intervals are calculated across
+the five seed averages. Exact-card results are shown for DQN only because the
+tabular agents do not represent exact remaining-card states.
+
+Training budgets differ and are labelled in the return figure: DQN uses
+300,000 hands per seed, Q-learning and Monte Carlo none-information runs use
+1,000,000, Monte Carlo Hi-Lo uses 1,000,000, and Q-learning Hi-Lo uses 100,000.
+The lower Q-learning Hi-Lo budget should be considered when interpreting its
+result. Mean returns in base betting units per hand were: none — DQN −0.0678,
+Q-learning −0.0447, Monte Carlo −0.0349; Hi-Lo — DQN −0.0656, Q-learning
+−0.1317, Monte Carlo −0.0478; exact — DQN −0.0766.
+
+For count-aware DQN runs, training starts before the deal. A DQN-side public
+card tracker builds Hi-Lo/exact features from exposed cards and incorporates
+the dealer's hole card only once it is revealed. The older
+`python -m src.dqn.plot_dqn_m2` command remains available for the earlier
+none-information DQN-versus-Q comparison based on `results/q_learning_m2/seed1..seed3`.
+The DQN report section is in
+[`docs/milestone2_dqn_report.md`](docs/milestone2_dqn_report.md).
 
 ## Tests and simulator validation
 
