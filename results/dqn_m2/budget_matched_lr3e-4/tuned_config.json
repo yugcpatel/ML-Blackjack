@@ -1,0 +1,33 @@
+{
+  "training_hands_per_policy": 3000000,
+  "training_seeds": [
+    1,
+    2,
+    3
+  ],
+  "evaluation_seeds": [
+    2026,
+    2027,
+    2028
+  ],
+  "evaluation_hands_per_seed": 200000,
+  "learning_rate": 0.0003,
+  "batch_size": 32,
+  "gamma": 0.99,
+  "replay_capacity": 100000,
+  "target_update": 1000,
+  "train_every": 8,
+  "epsilon_start": 1.0,
+  "epsilon_end": 0.05,
+  "epsilon_decay_steps": 500000,
+  "environment": {
+    "num_decks": 6,
+    "reshuffle_every_hand": false,
+    "penetration": 0.25,
+    "sab": true,
+    "card_info": "none",
+    "allow_double": true,
+    "enable_bet_step": false,
+    "fixed_initial_bet": 1.0
+  }
+}

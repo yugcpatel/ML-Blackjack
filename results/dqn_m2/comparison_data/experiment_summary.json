@@ -1,0 +1,67 @@
+{
+  "rules": {
+    "num_decks": 6,
+    "reshuffle_every_hand": false,
+    "penetration": 0.25,
+    "sab": true,
+    "natural": false,
+    "allow_double": true
+  },
+  "seeds": [
+    42,
+    101,
+    2026,
+    777,
+    999
+  ],
+  "evaluation_seed_derivation": "SeedSequence([training_seed, 2])",
+  "train_hands": 100000,
+  "evaluation_hands": 100000,
+  "training_hands_by_agent": {
+    "q_learning": 100000
+  },
+  "software": {
+    "python": "3.13.1",
+    "numpy": "2.4.6"
+  },
+  "reward_unit": "base betting units per hand; wager size and DOUBLE scale the payout",
+  "confidence_interval": "mean \u00b1 1.96 \u00d7 sample standard deviation / sqrt(number of seeds)",
+  "count_blind_baselines": [
+    "basic_strategy",
+    "dealer_mimic",
+    "random"
+  ],
+  "skipped": [],
+  "conditions": [
+    {
+      "agent": "q_learning",
+      "card_info": "hilo",
+      "betting": "fixed",
+      "seed_count": 5,
+      "mean_average_reward": -0.131742,
+      "average_reward_ci95_half_width": 0.009448327136080757,
+      "average_reward_ci95_low": -0.14119032713608076,
+      "average_reward_ci95_high": -0.12229367286391923,
+      "mean_win_rate": 0.416184,
+      "win_rate_ci95_half_width": 0.0023918312937161847,
+      "win_rate_ci95_low": 0.4137921687062838,
+      "win_rate_ci95_high": 0.41857583129371617,
+      "mean_loss_rate": 0.505656,
+      "loss_rate_ci95_half_width": 0.002643084527138702,
+      "loss_rate_ci95_low": 0.5030129154728613,
+      "loss_rate_ci95_high": 0.5082990845271387,
+      "mean_tie_rate": 0.07816,
+      "tie_rate_ci95_half_width": 0.0010179365245436493,
+      "tie_rate_ci95_low": 0.07714206347545634,
+      "tie_rate_ci95_high": 0.07917793652454365,
+      "mean_double_rate": 0.15174400000000002,
+      "double_rate_ci95_half_width": 0.01310460836963852,
+      "double_rate_ci95_low": 0.13863939163036149,
+      "double_rate_ci95_high": 0.16484860836963855,
+      "mean_average_bet": 1.0,
+      "average_bet_ci95_half_width": 0.0,
+      "average_bet_ci95_low": 1.0,
+      "average_bet_ci95_high": 1.0
+    }
+  ]
+}
