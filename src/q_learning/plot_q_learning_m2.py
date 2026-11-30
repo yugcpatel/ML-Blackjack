@@ -63,12 +63,18 @@ def plot_learning_curve(run_dirs: list[Path], figures_dir: Path) -> Path:
     q_test = [r["policies"]["q_learning_m2"] for r in reports]
     ax_reward.axhline(mean([q["average_reward"] for q in q_test]), linestyle=":", color="black",
                       label="Q-learning, test (average of seeds)")
+    if "basic_strategy" in baselines:
+        ax_reward.axhline(baselines["basic_strategy"]["average_reward"], linestyle="-.",
+                          color="tab:green", label="Basic strategy, with double (test)")
     ax_reward.axhline(baselines["basic_strategy_no_double"]["average_reward"], linestyle="--",
-                      color="tab:green", label="Basic strategy, hit/stand only (test)")
+                      color="tab:olive", label="Basic strategy, hit/stand only (test)")
     ax_reward.axhline(baselines["dealer_mimic"]["average_reward"], linestyle="--",
                       color="tab:orange", label="Dealer mimic (test)")
     ax_double.axhline(mean([q["double_rate"] for q in q_test]), linestyle=":", color="black",
                       label="Q-learning, test (average of seeds)")
+    if "basic_strategy" in baselines:
+        ax_double.axhline(baselines["basic_strategy"]["double_rate"], linestyle="-.",
+                          color="tab:green", label="Basic strategy, with double (test)")
 
     for ax in (ax_reward, ax_double):
         ax.set_xlabel("Practice hands")
@@ -189,8 +195,10 @@ def plot_results_comparison(run_dirs: list[Path], figures_dir: Path) -> Path:
     # One row per player: (label, saved test result, color)
     rows = [
         ("Dealer mimic", baselines["dealer_mimic"], "tab:orange"),
-        ("Basic strategy (hit/stand only)", baselines["basic_strategy_no_double"], "tab:green"),
+        ("Basic strategy (hit/stand only)", baselines["basic_strategy_no_double"], "tab:olive"),
     ]
+    if "basic_strategy" in baselines:
+        rows.append(("Basic strategy (with double)", baselines["basic_strategy"], "tab:green"))
     for report in reports:
         seed = report["training_metadata"]["training"]["seed"]
         rows.append((f"Q-learning, seed {seed}", report["policies"]["q_learning_m2"], "tab:blue"))
@@ -202,8 +210,8 @@ def plot_results_comparison(run_dirs: list[Path], figures_dir: Path) -> Path:
         ax.errorbar(value, y, xerr=margin, fmt="o", color=color, capsize=4)
         ax.text(value, y + 0.25, f"{value:+.4f}", ha="center", fontsize=8)
 
-    # A band around the hit/stand-only basic strategy, to see which Q-learning bars clear it.
-    basic = baselines["basic_strategy_no_double"]
+    # A band around basic strategy, to see which Q-learning bars clear it.
+    basic = baselines.get("basic_strategy", baselines["basic_strategy_no_double"])
     ax.axvline(basic["average_reward"], linestyle="--", color="tab:green", alpha=0.6)
     ax.axvspan(basic["average_reward"] - basic["ci95"], basic["average_reward"] + basic["ci95"],
                color="tab:green", alpha=0.12)

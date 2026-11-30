@@ -118,6 +118,7 @@ def main() -> None:
         "random": hit_stand_only(random_policy),
         "dealer_mimic": hit_stand_only(dealer_mimic_policy),
         "basic_strategy_no_double": hit_stand_only(basic_strategy_policy),
+        "basic_strategy": lambda state, legal, rng: basic_strategy_policy(state[:3], rng=rng, legal=legal),
         "q_learning_m2": lambda state, legal, rng: agent.best_action(state, legal),
     }
     results = {}
@@ -139,7 +140,8 @@ def main() -> None:
             "seed": args.eval_seed,
             "q_epsilon": 0.0,
             "note": "Single-seed preliminary results. ci95 only reflects luck in the test hands. "
-                    "basic_strategy_no_double is hit/stand only, so it is not a fair benchmark for a player who can double.",
+                    "basic_strategy includes doubling for a fair comparison against q_learning_m2; "
+                    "basic_strategy_no_double is hit/stand only.",
         },
         "policies": results,
     }

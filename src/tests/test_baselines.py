@@ -20,6 +20,30 @@ def test_basic_strategy_decisions(state, expected):
     assert basic_strategy_policy(state) == expected
 
 
+@pytest.mark.parametrize("state, expected", [
+    ((11, 5, 0), 2),   # Hard 11 vs 5 -> DOUBLE
+    ((11, 10, 0), 2),  # Hard 11 vs 10 -> DOUBLE
+    ((11, 1, 0), 1),   # Hard 11 vs Ace in S17 -> HIT
+    ((10, 9, 0), 2),   # Hard 10 vs 9 -> DOUBLE
+    ((10, 10, 0), 1),  # Hard 10 vs 10 -> HIT
+    ((9, 4, 0), 2),    # Hard 9 vs 4 -> DOUBLE
+    ((9, 2, 0), 1),    # Hard 9 vs 2 -> HIT
+    ((18, 5, 1), 2),   # Soft 18 (A,7) vs 5 -> DOUBLE
+    ((18, 2, 1), 0),   # Soft 18 vs 2 -> STAND
+    ((18, 9, 1), 1),   # Soft 18 vs 9 -> HIT
+    ((17, 4, 1), 2),   # Soft 17 (A,6) vs 4 -> DOUBLE
+    ((17, 2, 1), 1),   # Soft 17 vs 2 -> HIT
+    ((13, 5, 1), 2),   # Soft 13 (A,2) vs 5 -> DOUBLE
+    ((13, 4, 1), 1),   # Soft 13 vs 4 -> HIT
+])
+def test_basic_strategy_doubling_decisions(state, expected):
+    # When DOUBLE is legal (e.g. opening hand):
+    assert basic_strategy_policy(state, legal=[0, 1, 2]) == expected
+    # When DOUBLE is not legal (e.g. after a hit):
+    if expected == 2:
+        assert basic_strategy_policy(state, legal=[0, 1]) in (0, 1)
+
+
 def test_random_policy_reproducible_and_uniform():
     first, second = np.random.default_rng(19), np.random.default_rng(19)
     actions = [random_policy((16, 10, 0), first) for _ in range(10_000)]

@@ -330,7 +330,7 @@ def test_command_line_run_saves_everything_and_is_repeatable(tmp_path, monkeypat
 
     report = json.loads((output / "q_learning_m2_results.json").read_text())
     assert report["evaluation"]["q_epsilon"] == 0
-    assert set(report["policies"]) == {"random", "dealer_mimic", "basic_strategy_no_double", "q_learning_m2"}
+    assert set(report["policies"]) == {"random", "dealer_mimic", "basic_strategy_no_double", "basic_strategy", "q_learning_m2"}
     for row in report["policies"].values():
         assert row["episodes"] == 30
 
@@ -354,7 +354,7 @@ def test_hilo_command_line_run_saves_a_hilo_agent_and_baselines_match_the_plain_
     plain = json.loads((tmp_path / "plain" / "q_learning_m2_results.json").read_text())["policies"]
     hilo = json.loads((tmp_path / "hilo" / "q_learning_m2_results.json").read_text())["policies"]
     # The baselines ignore the count and play the same cards, so their results must be identical.
-    for name in ("random", "dealer_mimic", "basic_strategy_no_double"):
+    for name in ("random", "dealer_mimic", "basic_strategy_no_double", "basic_strategy"):
         assert plain[name] == hilo[name]
 
 
