@@ -1,0 +1,48 @@
+{
+  "dqn": {
+    "episodes": 1000000,
+    "log_every": 50000,
+    "gamma": 0.99,
+    "learning_rate": 0.001,
+    "batch_size": 32,
+    "replay_capacity": 100000,
+    "learning_starts": 1000,
+    "train_every": 8,
+    "target_update": 1000,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay_steps": 500000
+  },
+  "environment": {
+    "num_decks": 6,
+    "reshuffle_every_hand": false,
+    "penetration": 0.25,
+    "sab": true,
+    "natural": false,
+    "allow_double": true
+  },
+  "training_seeds": [
+    42,
+    101,
+    2026,
+    777,
+    999
+  ],
+  "evaluation_seeds": [
+    2026,
+    2027,
+    2028,
+    2029,
+    2030
+  ],
+  "evaluation_hands_per_run": 100000,
+  "selected_models": [
+    "dqn_hilo_learned_bet"
+  ],
+  "device": "cpu",
+  "q_baseline_trained": false,
+  "q_learning": {
+    "alpha": 0.005,
+    "epsilon": 0.1
+  }
+}
