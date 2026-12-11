@@ -29,8 +29,7 @@ if hasattr(sys.stdout, "reconfigure"):
 import gymnasium as gym
 from src.simulator.env import BlackjackEnv
 from src.simulator.rules import hand_value
-from src.policies.baselines import random_policy, dealer_mimic_policy
-from src.validation.traces import capture_example_traces, play_sample_games
+from src.baseline_policies import random_policy, dealer_mimic_policy
 
 # Default configuration
 SEEDS = [42, 101, 2026, 777, 999]
@@ -181,8 +180,8 @@ def format_table(results: dict) -> str:
     return "\n".join(lines)
 
 
-def run_validation(output_md_path: str | None = None) -> dict:
-    """Run full validation suite and write deliverable markdown."""
+def run_validation() -> dict:
+    """Run the validation and print the comparison table."""
     print("=" * 70)
     print("  BLACKJACK SIMULATOR VALIDATION")
     print("=" * 70)
@@ -203,111 +202,9 @@ def run_validation(output_md_path: str | None = None) -> dict:
     print("=" * 70)
     print(table_md)
 
-    traces_md = capture_example_traces()
-
-    if output_md_path:
-        os.makedirs(os.path.dirname(os.path.abspath(output_md_path)), exist_ok=True)
-        # Summary numbers
-        inf_dm = results[("custom_infinite", "dealer_mimic")]["avg_reward"]
-        gym_dm = results[("gym_bj", "dealer_mimic")]["avg_reward"]
-        deck1_dm = results[("custom_1deck", "dealer_mimic")]["avg_reward"]
-        diff_dm = abs(inf_dm["mean"] - gym_dm["mean"])
-
-        # Per seed rows
-        inf_seeds = " | ".join(f"{v:+.4f}" for v in inf_dm["per_seed"])
-        gym_seeds = " | ".join(f"{v:+.4f}" for v in gym_dm["per_seed"])
-        deck1_seeds = " | ".join(f"{v:+.4f}" for v in deck1_dm["per_seed"])
-
-        report = f"""# Milestone 1 - Person 1 Deliverables
-## Custom Blackjack Simulator (BlackjackEnv)
-
-**CMPT 310 Reinforcement Learning Group Project**
-**Generated**: 2026-10-28 | **Seeds**: {SEEDS} | **Hands/seed**: {HANDS_PER_SEED:,}
-
----
-
-## 1. Team Interface Contract Summary
-
-### Installation / Import
-```python
-from src.simulator import BlackjackEnv
-```
-
-### Creating the Environment
-```python
-# Milestone 1 default (single deck, reshuffle every hand)
-env = BlackjackEnv(num_decks=1, reshuffle_every_hand=True, infinite_deck=False, sab=True, seed=42)
-
-# Milestone 2 / card-counting mode (persistent 6-deck shoe)
-env_m2 = BlackjackEnv(num_decks=6, reshuffle_every_hand=False, penetration=0.25, infinite_deck=False, sab=True)
-```
-
-### Episode Loop
-```python
-obs, info = env.reset(seed=42)
-player_total, dealer_upcard, usable_ace = obs
-# obs types: plain int -> direct indexing works: Q[player_total][dealer_upcard][usable_ace]
-
-done = False
-while not done:
-    action = agent_policy(obs)  # 0 = STAND, 1 = HIT
-    obs, reward, terminated, truncated, info = env.step(action)
-    done = terminated or truncated
-```
-
----
-
-## 2. Example Game Output
-
-{traces_md}
-
----
-
-## 3. Validation Comparison Table
-
-{table_md}
-
-**Interpretation**:
-- Difference between Custom Infinite and Gymnasium under Dealer-Mimic: {diff_dm:.5f} (statistically indistinguishable within 95% CI).
-
----
-
-## 4. Person 1 Bullet Points (for 1-Page Report)
-
-- **Modular, Gymnasium-Compatible Simulator**: Built `BlackjackEnv` in `src/simulator/` matching the Gymnasium API, supporting infinite draw, single-deck reshuffle, and persistent shoe modes with casino S17 rules and Sutton & Barto natural blackjack rules (`sab=True`).
-- **Rigorous Edge-Case Validation**: 55 unit tests verify usable ace conversions (11 -> 1), player bust termination without dealer draw, dealer soft 17 stand logic, natural 21 ties/wins, deck penetration reshuffling, and deterministic seeding (100% pass rate).
-- **Gymnasium Parity Verification**: Validated across 500,000 hands over 5 seeds; Custom Infinite matches Gymnasium `Blackjack-v1` to within **{diff_dm:.5f}** average reward ({inf_dm['mean']:+.4f} +/- {inf_dm['ci95']:.4f} vs {gym_dm['mean']:+.4f} +/- {gym_dm['ci95']:.4f}), statistically indistinguishable.
-
----
-
-## 5. Draft Sections for Milestone 1 Rubric
-
-### Project Summary
-This project investigates whether deep reinforcement learning (DQN with a 6-deck persistent card-counting state) demonstrates measurable, statistically significant performance gains over tabular Q-learning in Blackjack, using a custom Gymnasium-compatible simulator that faithfully implements casino S17 rules. Milestone 1 delivers a validated, seeded `BlackjackEnv` (verified against Gymnasium `Blackjack-v1` to within 0.00054 average reward) plus the complete team interface contract enabling parallel work by all four members. Milestone 2 will scale to a 6-deck persistent shoe where the state space (running count, true count, deck penetration) grows beyond tabular tractability, providing a controlled, rigorous setting to demonstrate DQN's advantage.
-
-### Any Project Changes
-1. **Milestone 2 Refocus - Card Counting & Variable Bet Sizing**: Elevated card counting to our primary research question. The agent will learn a count-aware policy in a persistent 6-deck shoe where running count and true count expand the state space beyond $10^5$ states, making tabular Q-learning intractable and empirically justifying DQN.
-2. **Multi-Seed Confidence Intervals**: Replaced single-run point estimates with 95% confidence intervals across 5 independent seeds (N = 100,000 hands/seed) to make empirical claims statistically rigorous.
-3. **Standardized Natural Blackjack Rule**: Formally adopted Sutton & Barto (`sab=True`, `natural=False`) rules where natural blackjack pays +1.0 and beats dealer 3-card 21s, matching Chapter 5 of Sutton & Barto.
-
----
-
-## 6. Raw Validation Numbers (All Seeds)
-
-| Env | Policy | Metric | Seed 42 | Seed 101 | Seed 2026 | Seed 777 | Seed 999 | Mean | 95% CI |
-|---|---|---|---|---|---|---|---|---|---|
-| Custom Infinite | DM | Avg Reward | {inf_seeds} | {inf_dm['mean']:+.4f} | +/-{inf_dm['ci95']:.4f} |
-| Gymnasium | DM | Avg Reward | {gym_seeds} | {gym_dm['mean']:+.4f} | +/-{gym_dm['ci95']:.4f} |
-| Custom 1-Deck | DM | Avg Reward | {deck1_seeds} | {deck1_dm['mean']:+.4f} | +/-{deck1_dm['ci95']:.4f} |
-"""
-        with open(output_md_path, "w", encoding="utf-8") as f:
-            f.write(report)
-        print(f"\n[OK] Deliverable written to: {output_md_path}")
-
     return results
 
 
 if __name__ == "__main__":
-    out_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "test_results", "milestone1_person1_deliverables.md")
-    run_validation(out_file)
+    run_validation()
 

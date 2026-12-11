@@ -1,7 +1,7 @@
 import numpy as np
 
 from src.monte_carlo import MonteCarloAgent
-from src.plot_monte_carlo import DEALER_CARDS, STAND, UNVISITED, policy_grids
+from src.monte_carlo.plot_monte_carlo_m1 import DEALER_CARDS, STAND, UNVISITED, policy_grids
 
 
 def test_heatmap_shows_visited_states_even_when_returns_average_to_zero():

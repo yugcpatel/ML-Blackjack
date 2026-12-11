@@ -9,7 +9,7 @@ import pytest
 import numpy as np
 import gymnasium as gym
 from src.simulator.env import BlackjackEnv
-from src.policies.baselines import dealer_mimic_policy
+from src.baseline_policies import dealer_mimic_policy
 
 
 class TestGymnasiumParity:
