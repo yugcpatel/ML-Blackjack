@@ -1,0 +1,52 @@
+{
+  "parameters": {
+    "protocol_version": 1,
+    "condition": {
+      "agent": "dqn",
+      "card_info": "exact",
+      "betting": "learned"
+    },
+    "rules": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": true,
+      "allow_double": true
+    },
+    "seed": 2026,
+    "training_hands": 300000,
+    "evaluation_hands": 100000,
+    "log_every": 50000,
+    "device": "cpu"
+  },
+  "training": {
+    "episodes": 300000,
+    "gamma": 0.99,
+    "learning_rate": 0.001,
+    "batch_size": 32,
+    "replay_capacity": 100000,
+    "learning_starts": 1000,
+    "train_every": 8,
+    "target_update": 1000,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay_steps": 500000,
+    "seed": 2026,
+    "log_every": 50000
+  },
+  "evaluation": {
+    "episodes": 100000,
+    "seed": 4291099476,
+    "wins": 41501,
+    "losses": 49249,
+    "ties": 9250,
+    "win_rate": 0.41501,
+    "loss_rate": 0.49249,
+    "tie_rate": 0.0925,
+    "double_rate": 0.05911,
+    "average_bet": 1.0,
+    "average_reward": -0.05617,
+    "ci95_per_hand": 0.006516181850833938
+  }
+}
