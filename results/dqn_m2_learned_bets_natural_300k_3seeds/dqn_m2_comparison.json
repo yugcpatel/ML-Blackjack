@@ -1,0 +1,453 @@
+{
+  "settings": {
+    "dqn": {
+      "episodes": 300000,
+      "log_every": 50000,
+      "gamma": 0.99,
+      "learning_rate": 0.001,
+      "batch_size": 32,
+      "replay_capacity": 100000,
+      "learning_starts": 1000,
+      "train_every": 8,
+      "target_update": 1000,
+      "epsilon_start": 1.0,
+      "epsilon_end": 0.05,
+      "epsilon_decay_steps": 500000
+    },
+    "environment": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": true,
+      "allow_double": true
+    },
+    "training_seeds": [
+      42,
+      101,
+      2026
+    ],
+    "evaluation_seeds": [
+      955475868,
+      401559344,
+      4291099476
+    ],
+    "evaluation_hands_per_run": 100000,
+    "selected_models": [
+      "dqn_none_learned_bet",
+      "dqn_hilo_learned_bet",
+      "dqn_exact_learned_bet"
+    ],
+    "device": "cpu",
+    "jobs": 9,
+    "q_baseline_trained": false,
+    "q_learning": {
+      "alpha": 0.005,
+      "epsilon": 0.1
+    }
+  },
+  "comparison_scope": "Q-learning comparison is limited to card_info='none' with fixed one-unit bets. DQN learned-bet results are reported separately and are not an apples-to-apples bet-sizing comparison with the existing Q implementation.",
+  "summary": {
+    "dqn_none_learned_bet": {
+      "training_runs": 3,
+      "mean_average_reward": -0.04648166666666667,
+      "ci95_across_training_seeds": 0.03976027947402789,
+      "mean_win_rate": 0.4178933333333334,
+      "mean_loss_rate": 0.48753,
+      "mean_tie_rate": 0.09457666666666666,
+      "mean_double_rate": 0.041920000000000006,
+      "mean_bet": 1.0
+    },
+    "dqn_hilo_learned_bet": {
+      "training_runs": 3,
+      "mean_average_reward": -0.04275166666666667,
+      "ci95_across_training_seeds": 0.009947171469954552,
+      "mean_win_rate": 0.41758,
+      "mean_loss_rate": 0.49042666666666673,
+      "mean_tie_rate": 0.09199333333333333,
+      "mean_double_rate": 0.13891666666666666,
+      "mean_bet": 1.0
+    },
+    "dqn_exact_learned_bet": {
+      "training_runs": 3,
+      "mean_average_reward": -0.05220833333333333,
+      "ci95_across_training_seeds": 0.004067745056815194,
+      "mean_win_rate": 0.41951333333333335,
+      "mean_loss_rate": 0.49134666666666665,
+      "mean_tie_rate": 0.08914,
+      "mean_double_rate": 0.06678333333333333,
+      "mean_bet": 1.0
+    }
+  },
+  "runs": [
+    {
+      "model": "dqn_none_learned_bet",
+      "card_info": "none",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "none",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 42,
+      "evaluation_seed": 955475868,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_none_learned_bet\\seed_42.pt",
+      "training_seconds": 561.1556878997944,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 955475868,
+        "wins": 41071,
+        "losses": 49192,
+        "ties": 9737,
+        "win_rate": 0.41071,
+        "loss_rate": 0.49192,
+        "tie_rate": 0.09737,
+        "double_rate": 0.05336,
+        "average_bet": 1.0,
+        "average_reward": -0.05868,
+        "ci95_per_hand": 0.006446006621029923
+      }
+    },
+    {
+      "model": "dqn_hilo_learned_bet",
+      "card_info": "hilo",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "hilo",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 42,
+      "evaluation_seed": 955475868,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_hilo_learned_bet\\seed_42.pt",
+      "training_seconds": 558.2525219998788,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 955475868,
+        "wins": 42234,
+        "losses": 48885,
+        "ties": 8881,
+        "win_rate": 0.42234,
+        "loss_rate": 0.48885,
+        "tie_rate": 0.08881,
+        "double_rate": 0.12966,
+        "average_bet": 1.0,
+        "average_reward": -0.038465,
+        "ci95_per_hand": 0.007120798806879772
+      }
+    },
+    {
+      "model": "dqn_exact_learned_bet",
+      "card_info": "exact",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "exact",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 42,
+      "evaluation_seed": 955475868,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_exact_learned_bet\\seed_42.pt",
+      "training_seconds": 577.3083638001699,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 955475868,
+        "wins": 41819,
+        "losses": 49170,
+        "ties": 9011,
+        "win_rate": 0.41819,
+        "loss_rate": 0.4917,
+        "tie_rate": 0.09011,
+        "double_rate": 0.0727,
+        "average_bet": 1.0,
+        "average_reward": -0.054075,
+        "ci95_per_hand": 0.006613071352882109
+      }
+    },
+    {
+      "model": "dqn_none_learned_bet",
+      "card_info": "none",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "none",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 101,
+      "evaluation_seed": 401559344,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_none_learned_bet\\seed_101.pt",
+      "training_seconds": 504.363519199891,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 401559344,
+        "wins": 42586,
+        "losses": 48049,
+        "ties": 9365,
+        "win_rate": 0.42586,
+        "loss_rate": 0.48049,
+        "tie_rate": 0.09365,
+        "double_rate": 0.03067,
+        "average_bet": 1.0,
+        "average_reward": -0.02836,
+        "ci95_per_hand": 0.006346241836766576
+      }
+    },
+    {
+      "model": "dqn_hilo_learned_bet",
+      "card_info": "hilo",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "hilo",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 101,
+      "evaluation_seed": 401559344,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_hilo_learned_bet\\seed_101.pt",
+      "training_seconds": 562.814754099818,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 401559344,
+        "wins": 41308,
+        "losses": 49192,
+        "ties": 9500,
+        "win_rate": 0.41308,
+        "loss_rate": 0.49192,
+        "tie_rate": 0.095,
+        "double_rate": 0.13339,
+        "average_bet": 1.0,
+        "average_reward": -0.046395,
+        "ci95_per_hand": 0.007123218171072932
+      }
+    },
+    {
+      "model": "dqn_exact_learned_bet",
+      "card_info": "exact",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "exact",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 101,
+      "evaluation_seed": 401559344,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_exact_learned_bet\\seed_101.pt",
+      "training_seconds": 580.9792839998845,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 401559344,
+        "wins": 41958,
+        "losses": 48973,
+        "ties": 9069,
+        "win_rate": 0.41958,
+        "loss_rate": 0.48973,
+        "tie_rate": 0.09069,
+        "double_rate": 0.07826,
+        "average_bet": 1.0,
+        "average_reward": -0.051535,
+        "ci95_per_hand": 0.006686377460722689
+      }
+    },
+    {
+      "model": "dqn_none_learned_bet",
+      "card_info": "none",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "none",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 2026,
+      "evaluation_seed": 4291099476,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_none_learned_bet\\seed_2026.pt",
+      "training_seconds": 530.813950000098,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 4291099476,
+        "wins": 41711,
+        "losses": 49018,
+        "ties": 9271,
+        "win_rate": 0.41711,
+        "loss_rate": 0.49018,
+        "tie_rate": 0.09271,
+        "double_rate": 0.04173,
+        "average_bet": 1.0,
+        "average_reward": -0.052405,
+        "ci95_per_hand": 0.006363924769581708
+      }
+    },
+    {
+      "model": "dqn_hilo_learned_bet",
+      "card_info": "hilo",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "hilo",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 2026,
+      "evaluation_seed": 4291099476,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_hilo_learned_bet\\seed_2026.pt",
+      "training_seconds": 522.2896872998681,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 4291099476,
+        "wins": 41732,
+        "losses": 49051,
+        "ties": 9217,
+        "win_rate": 0.41732,
+        "loss_rate": 0.49051,
+        "tie_rate": 0.09217,
+        "double_rate": 0.1537,
+        "average_bet": 1.0,
+        "average_reward": -0.043395,
+        "ci95_per_hand": 0.00728928815390252
+      }
+    },
+    {
+      "model": "dqn_exact_learned_bet",
+      "card_info": "exact",
+      "learned_bet_sizing": true,
+      "environment": {
+        "num_decks": 6,
+        "reshuffle_every_hand": false,
+        "penetration": 0.25,
+        "sab": true,
+        "natural": true,
+        "card_info": "exact",
+        "allow_double": true,
+        "enable_bet_step": true,
+        "allowed_bets": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "enable_bet_step": true,
+      "training_seed": 2026,
+      "evaluation_seed": 4291099476,
+      "checkpoint": "results\\dqn_m2_learned_bets_natural_300k_3seeds\\dqn_exact_learned_bet\\seed_2026.pt",
+      "training_seconds": 578.0502412000205,
+      "evaluation": {
+        "episodes": 100000,
+        "seed": 4291099476,
+        "wins": 42077,
+        "losses": 49261,
+        "ties": 8662,
+        "win_rate": 0.42077,
+        "loss_rate": 0.49261,
+        "tie_rate": 0.08662,
+        "double_rate": 0.04939,
+        "average_bet": 1.0,
+        "average_reward": -0.051015,
+        "ci95_per_hand": 0.00644314031811169
+      }
+    }
+  ]
+}
