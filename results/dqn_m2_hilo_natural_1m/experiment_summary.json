@@ -1,0 +1,98 @@
+{
+  "rules": {
+    "num_decks": 6,
+    "reshuffle_every_hand": false,
+    "penetration": 0.25,
+    "sab": true,
+    "natural": true,
+    "allow_double": true
+  },
+  "seeds": [
+    42,
+    101,
+    2026,
+    777,
+    999
+  ],
+  "evaluation_seed_derivation": "SeedSequence([training_seed, 2])",
+  "train_hands": 1000000,
+  "evaluation_hands": 100000,
+  "training_hands_by_agent": {
+    "dqn": 1000000
+  },
+  "software": {
+    "python": "3.14.4",
+    "numpy": "2.5.3",
+    "torch": "2.15.0"
+  },
+  "reward_unit": "base betting units per hand; wager size and DOUBLE scale the payout",
+  "confidence_interval": "mean \u00b1 1.96 \u00d7 sample standard deviation / sqrt(number of seeds)",
+  "count_blind_baselines": [
+    "basic_strategy",
+    "dealer_mimic",
+    "random"
+  ],
+  "skipped": [],
+  "conditions": [
+    {
+      "agent": "dqn",
+      "card_info": "hilo",
+      "betting": "fixed",
+      "seed_count": 5,
+      "mean_average_reward": -0.027391,
+      "average_reward_ci95_half_width": 0.011540128722574976,
+      "average_reward_ci95_low": -0.038931128722574974,
+      "average_reward_ci95_high": -0.015850871277425023,
+      "mean_win_rate": 0.421808,
+      "win_rate_ci95_half_width": 0.005284439161765405,
+      "win_rate_ci95_low": 0.4165235608382346,
+      "win_rate_ci95_high": 0.4270924391617654,
+      "mean_loss_rate": 0.48616,
+      "loss_rate_ci95_half_width": 0.005107321500747725,
+      "loss_rate_ci95_low": 0.48105267849925226,
+      "loss_rate_ci95_high": 0.4912673215007477,
+      "mean_tie_rate": 0.092032,
+      "tie_rate_ci95_half_width": 0.0008812461667434368,
+      "tie_rate_ci95_low": 0.09115075383325656,
+      "tie_rate_ci95_high": 0.09291324616674344,
+      "mean_double_rate": 0.117816,
+      "double_rate_ci95_half_width": 0.022578062252584914,
+      "double_rate_ci95_low": 0.0952379377474151,
+      "double_rate_ci95_high": 0.1403940622525849,
+      "mean_average_bet": 1.0,
+      "average_bet_ci95_half_width": 0.0,
+      "average_bet_ci95_low": 1.0,
+      "average_bet_ci95_high": 1.0
+    },
+    {
+      "agent": "dqn",
+      "card_info": "hilo",
+      "betting": "learned",
+      "seed_count": 5,
+      "mean_average_reward": -0.036778,
+      "average_reward_ci95_half_width": 0.007441452140167265,
+      "average_reward_ci95_low": -0.044219452140167266,
+      "average_reward_ci95_high": -0.029336547859832734,
+      "mean_win_rate": 0.41632,
+      "win_rate_ci95_half_width": 0.004148237090620536,
+      "win_rate_ci95_low": 0.4121717629093795,
+      "win_rate_ci95_high": 0.42046823709062053,
+      "mean_loss_rate": 0.490486,
+      "loss_rate_ci95_half_width": 0.002300889739557285,
+      "loss_rate_ci95_low": 0.4881851102604427,
+      "loss_rate_ci95_high": 0.49278688973955725,
+      "mean_tie_rate": 0.093194,
+      "tie_rate_ci95_half_width": 0.0024980013534023566,
+      "tie_rate_ci95_low": 0.09069599864659764,
+      "tie_rate_ci95_high": 0.09569200135340236,
+      "mean_double_rate": 0.135388,
+      "double_rate_ci95_half_width": 0.013585145009693494,
+      "double_rate_ci95_low": 0.12180285499030652,
+      "double_rate_ci95_high": 0.1489731450096935,
+      "mean_average_bet": 1.0,
+      "average_bet_ci95_half_width": 0.0,
+      "average_bet_ci95_low": 1.0,
+      "average_bet_ci95_high": 1.0
+    }
+  ]
+}
