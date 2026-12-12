@@ -80,6 +80,7 @@ results/
   monte_carlo_m2_natural/    Monte Carlo and baselines with a 3:2 payout
   q_learning_m2_natural/     Q-learning with a 3:2 payout (no count, Hi-Lo, bet sizing, figures)
   dqn_m2_hilo_natural_1m/    Hi-Lo DQN with a 3:2 payout, fixed and learned bets
+  dqn_m2_learned_bets_natural_300k_3seeds/  DQN that learns its bet, 3:2 payout, tested on 3 seeds
   baselines/         Baseline results table (random, dealer mimic, basic strategy)
   validation/        Simulator check against Gymnasium Blackjack-v1
 ```
@@ -269,6 +270,12 @@ python -m src.dqn.plot_betting_comparison_m2 --results-dir results/dqn_m2_hilo_n
 
 This saves `compare_betting_modes.png`, `learning_curve_m2.png`, `policy_map_m2.png` and `results_comparison_m2.png` to `results/dqn_m2_hilo_natural_1m/figures/`.
 
+**DQN that learns its bet** (no count, Hi-Lo and exact cards, 300,000 training hands, 3 seeds; same settings as the 1:1 learned-bet run):
+
+```bash
+python -m src.dqn.train_dqn_m2 --natural --models dqn_none_learned_bet dqn_hilo_learned_bet dqn_exact_learned_bet --skip-q --episodes 300000 --train-seeds 42 101 2026 --eval-seeds 955475868 401559344 4291099476 --output-dir results/dqn_m2_learned_bets_natural_300k_3seeds
+```
+
 The Monte Carlo and DQN runs are long. Add `--jobs 4` to run four games at once, and `--resume` to continue after an interruption without repeating finished runs. Keep each run in its own output folder: every run of `run_experiments_m2` rewrites its folder's `summary.csv` with only the agents in that run.
 
 ---
@@ -302,6 +309,7 @@ In Milestone 2, random play also doubles about a third of the time, which is why
 | Monte Carlo | 1M hands, 5 seeds | −0.0349 | −0.0478 | −0.0621 (bet ramp) | — |
 | Q-learning | 3M hands, 4 seeds | −0.0359 | −0.0498 | −0.0503 (always bets 1) | — |
 | DQN | 300k hands, 5 seeds | −0.0678 | −0.0656 | −0.0717 (learned, always bets 1; 3 seeds) | −0.0766 |
+| DQN, learns its bet | 300k hands, 3 seeds | −0.0650 | −0.0717 | (always bets 1) | −0.0807 |
 
 Each agent was trained and tested with its own settings, so the fairest comparison is within each row.
 
@@ -318,12 +326,13 @@ What we found:
 | Monte Carlo | 1M hands, 5 seeds | −0.0134 | −0.0256 | −0.0314 (bet ramp) | — |
 | Q-learning | 3M hands, 4 seeds | −0.0121 | −0.0274 | −0.0282 (always bets 1; seed 42) | — |
 | DQN | 1M hands, 5 seeds | — | −0.0274 | −0.0368 (learned, always bets 1) | — |
+| DQN, learns its bet | 300k hands, 3 seeds | −0.0465 | −0.0428 | (always bets 1) | −0.0522 |
 
-The 3:2 baselines are in the baseline table above. Results are in `results/monte_carlo_m2_natural/`, `results/q_learning_m2_natural/` and `results/dqn_m2_hilo_natural_1m/`.
+The 3:2 baselines are in the baseline table above. Results are in `results/monte_carlo_m2_natural/`, `results/q_learning_m2_natural/`, `results/dqn_m2_hilo_natural_1m/` and `results/dqn_m2_learned_bets_natural_300k_3seeds/`.
 
-- **Results improved by about 0.02 per hand,** close to what the payout change predicts: a natural comes up in about 4.5% of hands, and each one now pays 0.5 more. The DQN also trained longer at 3:2 (1M hands, against 300k), so its gain is not only from the payout.
+- **Results improved by about 0.02 per hand,** close to what the payout change predicts: a natural comes up in about 4.5% of hands, and each one now pays 0.5 more. The 1M-hand DQN also trained longer than at 1:1 (300k hands), so its gain is not only from the payout; with the same 300k hands, the learned-bet DQN improved by 0.019 to 0.029.
 - **The pattern did not change.** The count still lowered the tabular agents' scores, and no agent beat basic strategy.
-- **Bet sizing still did not pay.** Monte Carlo's bet ramp averaged 1.41 units and lost slightly more than a flat bet (the gap is within the seeds' margins), and both learned-bet agents chose the minimum bet every time. With 3:2, Q-learning's result rises from −0.052 per hand at count −6 to about −0.003 to −0.007 at counts +1 to +3; counts +5 and +6 came out slightly positive (+0.015 ± 0.021 and +0.006 ± 0.019), but well within their margins, so no count was reliably profitable.
+- **Bet sizing still did not pay.** Monte Carlo's bet ramp averaged 1.41 units and lost slightly more than a flat bet (the gap is within the seeds' margins), and every learned-bet agent chose the minimum bet every time. With 3:2, Q-learning's result rises from −0.052 per hand at count −6 to about −0.003 to −0.007 at counts +1 to +3; counts +5 and +6 came out slightly positive (+0.015 ± 0.021 and +0.006 ± 0.019), but well within their margins, so no count was reliably profitable.
 
 ---
 
