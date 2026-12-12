@@ -14,6 +14,7 @@ from matplotlib.lines import Line2D
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
+from src.confidence_intervals import t_critical_95
 from src.dqn.dqn_m2 import DQNAgentM2, encode_state
 from src.monte_carlo.monte_carlo_m2 import MonteCarloAgentM2, state_key
 from src.q_learning.q_learning_m2 import (
@@ -135,7 +136,7 @@ def _load_condition(
 
     rewards = [float(run["average_reward"]) for run in runs]
     mean_reward = statistics.mean(rewards)
-    ci95 = 1.96 * statistics.stdev(rewards) / len(rewards) ** 0.5
+    ci95 = t_critical_95(len(rewards)) * statistics.stdev(rewards) / len(rewards) ** 0.5
     summary = {
         "seed_count": len(runs),
         "mean_average_reward": mean_reward,
@@ -178,7 +179,10 @@ def collect_comparison(
             "seeds": list(seeds),
             "evaluation_hands_per_seed": evaluation_hands,
             "reward_unit": "base betting units per hand",
-            "confidence_interval": "mean ± 1.96 × sample standard deviation / sqrt(number of seeds)",
+            "confidence_interval": (
+                "mean ± t critical value × sample standard deviation / sqrt(number of seeds); "
+                "95% Student's t interval across seed averages"
+            ),
         },
         "notes": [
             "All plotted conditions use fixed one-unit bets and the shared six-deck M2 rules.",
@@ -345,7 +349,11 @@ def _summarize_history(
     for episode in episodes:
         values = [history[episode][metric] for history in histories]
         means.append(statistics.mean(values))
-        ci95.append(1.96 * statistics.stdev(values) / len(values) ** 0.5)
+        ci95.append(
+            t_critical_95(len(values))
+            * statistics.stdev(values)
+            / len(values) ** 0.5
+        )
     return episodes, means, ci95
 
 

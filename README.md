@@ -243,6 +243,14 @@ Figures are saved to `results/q_learning_m2_natural/figures/` and `results/q_lea
 python -m src.monte_carlo.run_experiments_m2 --natural --agents dqn --card-info none hilo exact --dqn-train-hands 300000 --learned-dqn-bets --output-dir results/dqn_m2_natural
 ```
 
+For fixed-bet versus learned-bet comparison figures from a Hi-Lo DQN run:
+
+```bash
+python -m src.dqn.plot_betting_comparison_m2 --results-dir results/dqn_m2_hilo_natural_1m
+```
+
+This saves `compare_betting_modes.png`, `learning_curve_m2.png`, `policy_map_m2.png`, and `results_comparison_m2.png` under that run's `figures/` folder. The comparison is fixed versus learned betting; a no-count versus Hi-Lo comparison requires results for both information levels.
+
 **Baselines:** random, dealer mimic and basic strategy (no training, so this is quick), then the baseline table with an extra 3:2 section:
 
 ```bash

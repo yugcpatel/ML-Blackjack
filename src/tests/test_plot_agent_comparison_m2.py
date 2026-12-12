@@ -54,7 +54,7 @@ def test_load_condition_summarizes_seed_averages_and_ci(tmp_path):
     assert summary["seed_count"] == 5
     assert summary["mean_average_reward"] == pytest.approx(-0.03)
     assert summary["average_reward_ci95_half_width"] == pytest.approx(
-        1.96 * 0.0158113883008419 / (5**0.5)
+        2.776 * 0.0158113883008419 / (5**0.5)
     )
     assert condition["training_hands_per_seed"] == [300_000]
 
@@ -83,7 +83,7 @@ def test_summarize_history_aligns_common_steps_and_reports_seed_ci():
 
     assert episodes == [100_000]
     assert means == pytest.approx([0.2])
-    assert intervals == pytest.approx([1.96 * 0.158113883008419 / (5**0.5)])
+    assert intervals == pytest.approx([2.776 * 0.158113883008419 / (5**0.5)])
 
 
 def test_exact_card_policy_map_is_not_projected_to_two_dimensions(tmp_path):
