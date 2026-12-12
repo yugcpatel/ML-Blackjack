@@ -224,14 +224,18 @@ python -m src.monte_carlo.run_experiments_m2 --natural --agents monte_carlo --ca
 python -m src.monte_carlo.plot_monte_carlo_m2 --results-dir results/monte_carlo_m2_natural
 ```
 
-**Q-learning:** no count, Hi-Lo, bet sizing, and results at each count:
+**Q-learning:** same settings and seeds as the 1:1 runs (3,000,000 training hands; seeds 42, 1, 2 and 3; 200,000 test hands), plus bet sizing and results at each count:
 
 ```bash
 python -m src.q_learning.train_q_learning_m2 --natural                    # results/q_learning_m2_natural/none
+python -m src.q_learning.train_q_learning_m2 --natural --seed 1 --output-dir results/q_learning_m2_natural/none/seed1
 python -m src.q_learning.train_q_learning_m2 --natural --card-info hilo   # results/q_learning_m2_natural/hilo
+python -m src.q_learning.train_q_learning_m2 --natural --card-info hilo --seed 1 --output-dir results/q_learning_m2_natural/hilo/seed1
 python -m src.q_learning.q_learning_m2_bet --natural                      # results/q_learning_m2_natural/bet
 python -m src.q_learning.result_by_count results/q_learning_m2_natural/none/q_learning_m2.npz --natural
 ```
+
+Figures are saved to `results/q_learning_m2_natural/figures/` and `results/q_learning_m2_natural/hilo/figures/`:
 
 **DQN:** no count, Hi-Lo and exact cards with a fixed bet, plus the versions that learn their bet, 5 seeds:
 

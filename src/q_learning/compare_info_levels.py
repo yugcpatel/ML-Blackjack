@@ -1,4 +1,5 @@
 """Compare the 'none' and 'hilo' information levels side by side."""
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -49,8 +50,15 @@ def summarize(base):
 
 
 def main():
-    results = {"none": summarize(NONE_DIR), "hilo": summarize(HILO_DIR)}
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description="Plot no-count vs Hi-Lo Q-learning, averaged over seeds.")
+    parser.add_argument("--none-dir", type=Path, default=NONE_DIR, help="no-count run (seed 42) with seed1-3 inside")
+    parser.add_argument("--hilo-dir", type=Path, default=HILO_DIR, help="Hi-Lo run (seed 42) with seed1-3 inside")
+    parser.add_argument("--out-dir", type=Path, default=OUT_DIR, help="where to save the figure")
+    parser.add_argument("--title", default="Q-learning with double: no card info vs Hi-Lo")
+    args = parser.parse_args()
+    out_dir = args.out_dir
+    results = {"none": summarize(args.none_dir), "hilo": summarize(args.hilo_dir)}
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. the table
     print(f"{'level':6s} {'seeds':>5s} {'test reward':>12s} {'double rate':>12s} "
@@ -71,11 +79,11 @@ def main():
                    label=f"{name} (test score {r['test_reward']:.4f})")
     ax.set_xlabel("Training hands (millions)")
     ax.set_ylabel("Average reward per hand")
-    ax.set_title("Q-learning with double: no card info vs Hi-Lo")
+    ax.set_title(args.title)
     ax.legend()
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "compare_info_levels.png", dpi=150)
-    print("saved", OUT_DIR / "compare_info_levels.png")
+    fig.savefig(out_dir / "compare_info_levels.png", dpi=150)
+    print("saved", out_dir / "compare_info_levels.png")
 
 
 if __name__ == "__main__":
