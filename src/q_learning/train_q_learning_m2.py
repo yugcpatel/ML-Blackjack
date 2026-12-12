@@ -84,14 +84,18 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--no-sab", dest="sab", action="store_false",
                         help="Turn OFF SAB natural rules (they are ON by default)")
+    parser.add_argument("--natural", action="store_true",
+                        help="Pay 3:2 (1.5x) for a natural blackjack instead of 1:1")
     args = parser.parse_args()
-    if args.output_dir is None:
+    if args.output_dir is None and args.natural:
+        args.output_dir = Path(f"results/q_learning_m2_natural/{args.card_info}")
+    elif args.output_dir is None:
         args.output_dir = Path("results/q_learning_m2/q_learning_m2" if args.card_info == "none" else "results/q_learning_m2/q_learning_m2_hilo")
 
     config = QLearningConfigM2(
         args.episodes, args.alpha, args.epsilon, args.gamma, args.seed, args.log_every,
     )
-    env = make_environment(card_info=args.card_info, sab=args.sab, seed=args.seed)
+    env = make_environment(card_info=args.card_info, sab=args.sab, natural=args.natural, seed=args.seed)
     print(f"Training Q-learning (stand/hit/double, card info: {args.card_info}) for {config.episodes:,} hands...", flush=True)
     start = time.perf_counter()
     agent, history = train(env, config)
@@ -123,7 +127,7 @@ def main() -> None:
     }
     results = {}
     for name, policy in policies.items():
-        eval_env = make_environment(card_info=args.card_info, sab=args.sab, seed=args.eval_seed)
+        eval_env = make_environment(card_info=args.card_info, sab=args.sab, natural=args.natural, seed=args.eval_seed)
         results[name] = evaluate(eval_env, policy, args.eval_episodes, args.eval_seed)
         eval_env.close()
         row = results[name]

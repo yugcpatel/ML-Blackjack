@@ -90,7 +90,7 @@ class BlackjackEnv(_BASE_CLASS):
     sab : bool
         If True (default), Sutton & Barto natural rules apply.
     natural : bool
-        If True, pays +1.5 for natural (kept False for Sutton & Barto compliance).
+        If True, a natural blackjack pays +1.5 (casino 3:2). Default False (pays +1.0, Sutton & Barto).
     seed : int | None
         Optional initial random seed.
     penetration : float
@@ -402,6 +402,7 @@ class BlackjackEnv(_BASE_CLASS):
                 dealer_total,
                 sab=self.sab,
                 bet=self.current_bet,
+                natural=self.natural,
             )
             obs = self._get_obs()
             info = self._get_info()
@@ -425,6 +426,7 @@ class BlackjackEnv(_BASE_CLASS):
             dealer_total,
             sab=self.sab,
             bet=self.current_bet,
+            natural=self.natural,
         )
 
         obs = self._get_obs()

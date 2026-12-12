@@ -88,6 +88,7 @@ def _summarize_runs(runs: list[dict]) -> dict:
 
 
 def run_comparison(args: argparse.Namespace) -> dict:
+    natural = getattr(args, "natural", False)  # 3:2 blackjack payout
     if len(args.train_seeds) != len(args.eval_seeds):
         raise ValueError("--train-seeds and --eval-seeds must contain the same number of seeds.")
 
@@ -123,7 +124,7 @@ def run_comparison(args: argparse.Namespace) -> dict:
             "reshuffle_every_hand": False,
             "penetration": 0.25,
             "sab": True,
-            "natural": False,
+            "natural": natural,
             "allow_double": True,
         },
         "training_seeds": args.train_seeds,
@@ -149,6 +150,7 @@ def run_comparison(args: argparse.Namespace) -> dict:
             train_env = make_environment(
                 card_info=card_info,
                 enable_bet_step=bet_step,
+                natural=natural,
                 seed=train_seed,
             )
             config = DQNConfigM2(
@@ -184,6 +186,7 @@ def run_comparison(args: argparse.Namespace) -> dict:
             eval_env = make_environment(
                 card_info=card_info,
                 enable_bet_step=bet_step,
+                natural=natural,
                 seed=eval_seed,
             )
             evaluation = evaluate_dqn(
@@ -222,7 +225,7 @@ def run_comparison(args: argparse.Namespace) -> dict:
             f"episodes={args.episodes:,})...",
             flush=True,
         )
-        q_env = make_environment(card_info="none", enable_bet_step=False, seed=train_seed)
+        q_env = make_environment(card_info="none", enable_bet_step=False, natural=natural, seed=train_seed)
         q_config = QLearningConfigM2(
             episodes=args.episodes,
             alpha=args.q_alpha,
@@ -256,6 +259,7 @@ def run_comparison(args: argparse.Namespace) -> dict:
         q_eval_env = make_environment(
             card_info="none",
             enable_bet_step=False,
+            natural=natural,
             seed=eval_seed,
         )
         q_evaluation = evaluate_q(
@@ -322,8 +326,12 @@ def main() -> None:
     parser.add_argument("--skip-q", action="store_true",
                         help="Do not retrain the Q baseline; use existing Milestone 2 results.")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
-    parser.add_argument("--output-dir", type=Path, default=Path("results/dqn_m2"))
+    parser.add_argument("--natural", action="store_true",
+                        help="Pay 3:2 (1.5x) for a natural blackjack instead of 1:1.")
+    parser.add_argument("--output-dir", type=Path, default=None)
     args = parser.parse_args()
+    if args.output_dir is None:
+        args.output_dir = Path("results/dqn_m2_natural" if args.natural else "results/dqn_m2")
     run_comparison(args)
 
 

@@ -1,0 +1,35 @@
+{
+  "training_metadata": {
+    "training": {
+      "episodes": 3000000,
+      "alpha": 0.005,
+      "epsilon": 0.1,
+      "gamma": 1.0,
+      "seed": 42,
+      "log_every": 100000
+    },
+    "bets": [
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0
+    ],
+    "natural": true,
+    "training_seconds": 162.90359170000002
+  },
+  "evaluation": {
+    "episodes": 200000,
+    "seed": 2026,
+    "bet_sizing_average_reward": -0.0281575,
+    "bet_sizing_ci95": 0.0045428814661865905,
+    "flat_bet_average_reward": -0.0281575,
+    "flat_bet_ci95": 0.0045428814661865905,
+    "bet_sizing_gain": 0.0,
+    "bet_sizing_gain_ci95": 0.0,
+    "average_bet": 1.0,
+    "reward_per_unit_bet": -0.0281575,
+    "flat_reward_per_unit_bet": -0.0281575,
+    "double_rate": 0.038665
+  }
+}

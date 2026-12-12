@@ -94,16 +94,25 @@ def compute_reward(
     dealer_total: int,
     sab: bool = True,
     bet: float = 1.0,
+    natural: bool = False,
 ) -> float:
     """
     Compute end-of-hand reward (+1.0 win, -1.0 loss, 0.0 push) scaled by `bet`.
 
-    Follows Sutton & Barto (sab=True, natural=False) rules matching Gymnasium:
+    If natural=True (casino 3:2 payout), a player natural against a dealer
+    without a natural pays +1.5 * bet. This is checked first, so the 3:2
+    payout applies even when the dealer goes on to bust. Two naturals push.
+
+    Otherwise follows Sutton & Barto (sab=True, natural=False) rules matching Gymnasium:
     - If dealer busts (total > 21): player wins (+1.0 * bet).
     - If sab=True and player has a natural 21 while dealer has non-natural: player wins (+1.0 * bet).
     - If both have natural 21: push (0.0).
     - Otherwise, standard numeric total comparison.
     """
+    # 0. Casino 3:2 payout for a natural (only when natural=True)
+    if natural and is_natural(player_hand) and not is_natural(dealer_hand):
+        return 1.5 * bet
+
     # 1. Dealer bust
     if dealer_total > 21:
         return 1.0 * bet

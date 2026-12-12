@@ -3,10 +3,12 @@ import numpy as np
 from src.q_learning.q_learning_m2 import QLearningAgentM2, to_state
 from src.simulator import make_environment
 
+# Usage: python -m src.q_learning.result_by_count <agent .npz file> [--natural]
 play_file = sys.argv[1]
+natural = "--natural" in sys.argv          # pay 3:2 for a natural blackjack
 agent, _ = QLearningAgentM2.load(play_file)
 uses_count = agent.q_table.ndim == 5        # Hi-Lo table has 5 dimensions, none has 4
-env = make_environment(card_info="hilo", enable_bet_step=True, seed=777)
+env = make_environment(card_info="hilo", enable_bet_step=True, natural=natural, seed=777)
 
 def choose_move(state, legal):
     if uses_count:

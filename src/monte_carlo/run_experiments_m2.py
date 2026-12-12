@@ -60,7 +60,7 @@ class Condition:
     def name(self) -> str:
         return f"{self.agent}_{self.card_info}_{self.betting}"
 
-    def environment(self, seed: int):
+    def environment(self, seed: int, natural: bool = False):
         # The count-aware DQN API requires a pre-deal step. A singleton legal
         # wager keeps those conditions at one unit while preserving its API.
         bet_step = self.betting != "fixed" or (
@@ -68,7 +68,7 @@ class Condition:
         )
         bets = [1] if self.betting == "fixed" else [1, 2, 3, 4, 5]
         return make_environment(
-            **RULES, card_info=self.card_info, enable_bet_step=bet_step,
+            **dict(RULES, natural=natural), card_info=self.card_info, enable_bet_step=bet_step,
             allowed_bets=bets,
             # The constructor shuffles before the first seeded reset. Separate
             # those RNG streams so the first two shoes do not repeat.
@@ -159,13 +159,14 @@ def train_and_evaluate(condition: Condition, parameters: dict, run_dir: Path) ->
     train_hands = parameters["training_hands"]
     eval_hands = parameters["evaluation_hands"]
     log_every = parameters["log_every"]
+    natural = parameters["rules"]["natural"]
     agent_name = condition.agent
     history = []
     agent = None
     training_config = None
 
     if agent_name not in COUNT_BLIND:
-        with condition.environment(seed) as env:
+        with condition.environment(seed, natural) as env:
             if agent_name == "monte_carlo":
                 config = MonteCarloConfigM2(episodes=train_hands, seed=seed, log_every=log_every)
                 agent, history = train_mc(env, config, condition.betting)
@@ -188,7 +189,7 @@ def train_and_evaluate(condition: Condition, parameters: dict, run_dir: Path) ->
             )
             write_csv(run_dir / "training_history.csv", history, list(history[0]))
 
-    with condition.environment(eval_seed) as env:
+    with condition.environment(eval_seed, natural) as env:
         if agent_name == "dqn":
             from src.dqn.dqn_m2 import evaluate
 
@@ -228,7 +229,7 @@ def run_seed(task: tuple[Condition, int], *, args) -> dict:
     elif condition.agent == "dqn" and args.dqn_train_hands is not None:
         train_hands = args.dqn_train_hands
     parameters = {
-        "protocol_version": 1, "condition": asdict(condition), "rules": RULES, "seed": seed,
+        "protocol_version": 1, "condition": asdict(condition), "rules": dict(RULES, natural=args.natural), "seed": seed,
         "training_hands": train_hands,
         "evaluation_hands": args.eval_hands, "log_every": args.log_every,
         "device": args.device if condition.agent == "dqn" else "cpu",
@@ -349,6 +350,8 @@ def main() -> None:
     parser.add_argument("--fixed-only", action="store_true", help="Omit the separate MC Hi-Lo bet ramp.")
     parser.add_argument("--learned-dqn-bets", action="store_true", help="Also train DQN with variable wagers.")
     parser.add_argument("--resume", action="store_true", help="Reuse complete runs with matching settings.")
+    parser.add_argument("--natural", action="store_true",
+                        help="Pay 3:2 (1.5x) for a natural blackjack instead of 1:1.")
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     args = parser.parse_args()
     if min(args.train_hands, args.eval_hands, args.log_every, args.jobs) < 1:
@@ -419,7 +422,7 @@ def main() -> None:
     if "dqn" in args.agents:
         software["torch"] = version("torch")
     write_json(args.output_dir / "experiment_summary.json", {
-        "rules": RULES,
+        "rules": dict(RULES, natural=args.natural),
         "seeds": args.seeds,
         "evaluation_seed_derivation": "SeedSequence([training_seed, 2])",
         "train_hands": args.train_hands,

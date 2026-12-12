@@ -149,20 +149,26 @@ def main():
     parser.add_argument("--log-every", type=int, default=100_000)
     parser.add_argument("--eval-episodes", type=int, default=200_000)
     parser.add_argument("--eval-seed", type=int, default=2026)
-    parser.add_argument("--output-dir", type=Path, default=Path("results/q_learning_m2/q_learning_bet"))
+    parser.add_argument("--natural", action="store_true",
+                        help="Pay 3:2 (1.5x) for a natural blackjack instead of 1:1")
+    parser.add_argument("--output-dir", type=Path, default=None)
     args = parser.parse_args()
+    if args.output_dir is None:
+        args.output_dir = Path("results/q_learning_m2_natural/bet" if args.natural
+                               else "results/q_learning_m2/q_learning_bet")
  
     config = QLearningConfigM2(args.episodes, args.alpha, args.epsilon, args.gamma,
                                args.seed, args.log_every)
-    env = make_environment(card_info="hilo", enable_bet_step=True, seed=args.seed)
+    env = make_environment(card_info="hilo", enable_bet_step=True, natural=args.natural, seed=args.seed)
+    payout = "3:2" if args.natural else "1:1"
     print(f"Training Hi-Lo + bet sizing for {config.episodes:,} hands "
-          f"(bets {env.allowed_bets})...", flush=True)
+          f"(bets {env.allowed_bets}, blackjack pays {payout})...", flush=True)
     start = time.perf_counter()
     agent, table, history = train_with_bets(env, config)
     env.close()
     seconds = time.perf_counter() - start
  
-    eval_env = make_environment(card_info="hilo", enable_bet_step=True, seed=args.eval_seed)
+    eval_env = make_environment(card_info="hilo", enable_bet_step=True, natural=args.natural, seed=args.eval_seed)
     result = evaluate(eval_env, agent, table, args.eval_episodes, args.eval_seed)
     eval_env.close()
  
@@ -185,7 +191,8 @@ def main():
  
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
-    metadata = {"training": asdict(config), "bets": table.bets, "training_seconds": seconds}
+    metadata = {"training": asdict(config), "bets": table.bets, "natural": args.natural,
+                "training_seconds": seconds}
     agent.save(out / "q_learning_bet_play.npz", metadata)
     table.save(out / "q_learning_bet_table.npz")
     for name, data in (("history", history), ("bet_by_count", rows)):
