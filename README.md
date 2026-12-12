@@ -79,7 +79,6 @@ results/
   dqn_m2_learned_bets_1to1_300k_3seeds/  DQN that learns its bet, 1:1 payout, tested on 3 seeds
   monte_carlo_m2_natural/    Monte Carlo and baselines with a 3:2 payout
   q_learning_m2_natural/     Q-learning with a 3:2 payout (no count, Hi-Lo, bet sizing, figures)
-  dqn_m2_hilo_natural_1m/    Hi-Lo DQN with a 3:2 payout, fixed and learned bets
   dqn_m2_learned_bets_natural_300k_3seeds/  DQN that learns its bet, 3:2 payout, tested on 3 seeds
   baselines/         Baseline results table (random, dealer mimic, basic strategy)
   validation/        Simulator check against Gymnasium Blackjack-v1
@@ -264,20 +263,6 @@ python -m src.q_learning.compare_info_levels --none-dir results/q_learning_m2_na
 python -m src.q_learning.plot_hilo_maps --run-dir results/q_learning_m2_natural/hilo --out-dir results/q_learning_m2_natural/hilo/figures
 ```
 
-**DQN** (Hi-Lo with a fixed bet and with a learned bet, 1,000,000 training hands per seed, 5 seeds):
-
-```bash
-python -m src.monte_carlo.run_experiments_m2 --natural --agents dqn --card-info hilo --dqn-train-hands 1000000 --learned-dqn-bets --output-dir results/dqn_m2_hilo_natural_1m
-```
-
-Fixed-bet versus learned-bet comparison figures for that run:
-
-```bash
-python -m src.dqn.plot_betting_comparison_m2 --results-dir results/dqn_m2_hilo_natural_1m
-```
-
-This saves `compare_betting_modes.png`, `learning_curve_m2.png`, `policy_map_m2.png` and `results_comparison_m2.png` to `results/dqn_m2_hilo_natural_1m/figures/`.
-
 **DQN that learns its bet** (no count, Hi-Lo and exact cards, 300,000 training hands, 3 seeds; same settings as the 1:1 learned-bet run):
 
 ```bash
@@ -333,12 +318,11 @@ What we found:
 | --- | --- | --- | --- | --- | --- |
 | Monte Carlo | 1M hands, 5 seeds | −0.0134 | −0.0256 | −0.0314 (bet ramp) | — |
 | Q-learning | 3M hands, 4 seeds | −0.0121 | −0.0274 | −0.0282 (always bets 1; seed 42) | — |
-| DQN | 1M hands, 5 seeds | — | −0.0274 | −0.0368 (learned, always bets 1) | — |
 | DQN, learns its bet | 300k hands, 3 seeds | −0.0465 | −0.0428 | (always bets 1) | −0.0522 |
 
-The 3:2 baselines are in the baseline table above. Results are in `results/monte_carlo_m2_natural/`, `results/q_learning_m2_natural/`, `results/dqn_m2_hilo_natural_1m/` and `results/dqn_m2_learned_bets_natural_300k_3seeds/`.
+The 3:2 baselines are in the baseline table above. Results are in `results/monte_carlo_m2_natural/`, `results/q_learning_m2_natural/` and `results/dqn_m2_learned_bets_natural_300k_3seeds/`.
 
-- **Results improved by about 0.02 per hand,** close to what the payout change predicts: a natural comes up in about 4.5% of hands, and each one now pays 0.5 more. The 1M-hand DQN also trained longer than at 1:1 (300k hands), so its gain is not only from the payout; with the same 300k hands, the learned-bet DQN improved by 0.019 to 0.029.
+- **Results improved by about 0.02 per hand,** close to what the payout change predicts: a natural comes up in about 4.5% of hands, and each one now pays 0.5 more. The learned-bet DQN, trained on the same 300k hands at both payouts, improved by 0.019 to 0.029.
 - **The pattern did not change.** The count still lowered the tabular agents' scores, and no agent beat basic strategy.
 - **Bet sizing still did not pay.** Monte Carlo's bet ramp averaged 1.41 units and lost slightly more than a flat bet (the gap is within the seeds' margins), and every learned-bet agent chose the minimum bet every time. With 3:2, Q-learning's result rises from −0.052 per hand at count −6 to about −0.003 to −0.007 at counts +1 to +3; counts +5 and +6 came out slightly positive (+0.015 ± 0.021 and +0.006 ± 0.019), but well within their margins, so no count was reliably profitable.
 
@@ -348,7 +332,7 @@ The 3:2 baselines are in the baseline table above. Results are in `results/monte
 
 ```bash
 python -m pytest -q                       # full test suite
-python -m src.validation.validator        # simulator vs Gymnasium Blackjack-v1 (about 3 minutes)
+python -m src.validation.validator        # simulator vs Gymnasium Blackjack-v1 
 ```
 
 The validator plays 5 seeds × 100,000 hands with random and dealer-mimic play in Gymnasium's `Blackjack-v1` and in our simulator (infinite deck and one deck), prints a comparison table, and saves it to `results/validation/gymnasium_check.csv` and `gymnasium_check.md`. With an infinite deck, our simulator matches Gymnasium within 0.0015 reward per hand (0.0005 for dealer mimic), inside the 95% margins for both strategies. Use `--hands-per-seed` for a quicker, rougher check.
