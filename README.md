@@ -217,6 +217,14 @@ DQN that learns its bet (1:1 payout, 300,000 training hands, 3 seeds, tested on 
 python -m src.dqn.train_dqn_m2 --models dqn_none_learned_bet dqn_hilo_learned_bet dqn_exact_learned_bet --skip-q --episodes 300000 --train-seeds 42 101 2026 --eval-seeds 955475868 401559344 4291099476 --output-dir results/dqn_m2_learned_bets_1to1_300k_3seeds
 ```
 
+Compare the saved learned-bet DQN runs at 1:1 and 3:2 (300,000 training hands, 100,000 held-out hands, and three matched seeds):
+
+```bash
+python -m src.dqn.plot_payout_comparison_m2
+```
+
+By default, this reads `results/dqn_m2_learned_bets_1to1_300k_3seeds/` and `results/dqn_m2_learned_bets_natural_300k_3seeds/`, then saves four figures to `results/dqn_m2_learned_bets_payout_comparison_300k_3seeds/figures/`: held-out reward by payout, paired reward change, average wager, and training curves. Override `--one-to-one-dir`, `--three-to-two-dir`, or `--output-dir` to use other result folders. Training curves include exploration and should not be read as held-out performance.
+
 ### Baseline table
 
 ```bash
