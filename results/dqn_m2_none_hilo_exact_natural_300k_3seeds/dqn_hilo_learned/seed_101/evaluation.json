@@ -1,0 +1,52 @@
+{
+  "parameters": {
+    "protocol_version": 1,
+    "condition": {
+      "agent": "dqn",
+      "card_info": "hilo",
+      "betting": "learned"
+    },
+    "rules": {
+      "num_decks": 6,
+      "reshuffle_every_hand": false,
+      "penetration": 0.25,
+      "sab": true,
+      "natural": true,
+      "allow_double": true
+    },
+    "seed": 101,
+    "training_hands": 300000,
+    "evaluation_hands": 100000,
+    "log_every": 50000,
+    "device": "cpu"
+  },
+  "training": {
+    "episodes": 300000,
+    "gamma": 0.99,
+    "learning_rate": 0.001,
+    "batch_size": 32,
+    "replay_capacity": 100000,
+    "learning_starts": 1000,
+    "train_every": 8,
+    "target_update": 1000,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay_steps": 500000,
+    "seed": 101,
+    "log_every": 50000
+  },
+  "evaluation": {
+    "episodes": 100000,
+    "seed": 401559344,
+    "wins": 42286,
+    "losses": 48334,
+    "ties": 9380,
+    "win_rate": 0.42286,
+    "loss_rate": 0.48334,
+    "tie_rate": 0.0938,
+    "double_rate": 0.01504,
+    "average_bet": 1.0,
+    "average_reward": -0.035455,
+    "ci95_per_hand": 0.006210093652862862
+  }
+}
