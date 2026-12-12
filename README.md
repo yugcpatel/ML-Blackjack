@@ -63,6 +63,7 @@ src/
   simulator/         Blackjack environment: cards, shoe, rules, Gymnasium-style env, shared factory
   baseline_policies.py   Random, dealer mimic and basic strategy (with doubling)
   baseline_table.py      Builds the baseline results table from saved results
+  confidence_intervals.py   Shared 95% confidence-interval helper for the DQN plots
   monte_carlo/       First-visit Monte Carlo control, Milestone 1 and 2, experiment runner, plots
   q_learning/        Q-learning, Milestone 1 and 2, Hi-Lo, bet sizing, plots and analysis
   dqn/               PyTorch Deep Q-Network, training, agent comparison plots
@@ -259,6 +260,14 @@ python -m src.q_learning.plot_hilo_maps --run-dir results/q_learning_m2_natural/
 ```bash
 python -m src.monte_carlo.run_experiments_m2 --natural --agents dqn --card-info hilo --dqn-train-hands 1000000 --learned-dqn-bets --output-dir results/dqn_m2_hilo_natural_1m
 ```
+
+Fixed-bet versus learned-bet comparison figures for that run:
+
+```bash
+python -m src.dqn.plot_betting_comparison_m2 --results-dir results/dqn_m2_hilo_natural_1m
+```
+
+This saves `compare_betting_modes.png`, `learning_curve_m2.png`, `policy_map_m2.png` and `results_comparison_m2.png` to `results/dqn_m2_hilo_natural_1m/figures/`.
 
 The Monte Carlo and DQN runs are long. Add `--jobs 4` to run four games at once, and `--resume` to continue after an interruption without repeating finished runs. Keep each run in its own output folder: every run of `run_experiments_m2` rewrites its folder's `summary.csv` with only the agents in that run.
 
