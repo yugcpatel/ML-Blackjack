@@ -1,0 +1,10 @@
+setting,baseline,runs,test_hands_per_run,average_reward,ci95,win_rate,loss_rate,tie_rate,double_rate
+"Milestone 1: 1 deck, hit or stand",Random (equal chance of each legal move),1,200000,-0.39016,0.0039373204123966336,0.284575,0.674735,0.04069,0.0
+"Milestone 1: 1 deck, hit or stand",Dealer mimic (hit below 17),1,200000,-0.077065,0.0041438033948012305,0.411415,0.48848,0.100105,0.0
+"Milestone 1: 1 deck, hit or stand",Basic strategy,1,200000,-0.04041,0.004176886078017355,0.434755,0.475165,0.09008,0.0
+"Milestone 2: 6 decks, DOUBLE allowed",Random (equal chance of each legal move),5,100000,-0.50872,0.0033406071184741053,0.284896,0.670272,0.044832,0.333872
+"Milestone 2: 6 decks, DOUBLE allowed",Dealer mimic (hit below 17),5,100000,-0.076392,0.0033752395100792487,0.41111400000000003,0.487506,0.10138,0.0
+"Milestone 2: 6 decks, DOUBLE allowed",Basic strategy,5,100000,-0.03147,0.004111414779367316,0.43225199999999997,0.47879,0.088958,0.096578
+Milestone 2 with a 3:2 blackjack payout,Random (equal chance of each legal move),5,100000,-0.501198,0.003443319777540279,0.284896,0.670272,0.044832,0.333872
+Milestone 2 with a 3:2 blackjack payout,Dealer mimic (hit below 17),5,100000,-0.053602000000000004,0.0036015534662697988,0.41111400000000003,0.487506,0.10138,0.0
+Milestone 2 with a 3:2 blackjack payout,Basic strategy,5,100000,-0.008639,0.004400743877300745,0.43225199999999997,0.47879,0.088958,0.096578
