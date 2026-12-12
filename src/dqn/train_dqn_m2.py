@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import csv
 from pathlib import Path
 import statistics
@@ -87,14 +88,193 @@ def _summarize_runs(runs: list[dict]) -> dict:
     return summary
 
 
+def _run_dqn_task(task: dict) -> tuple[dict, list[dict]]:
+    """Train and evaluate a single DQN (model, seed) configuration."""
+    model_name = task["model_name"]
+    card_info = task["card_info"]
+    bet_step = task["bet_step"]
+    train_seed = task["train_seed"]
+    eval_seed = task["eval_seed"]
+    episodes = task["episodes"]
+    eval_episodes = task["eval_episodes"]
+    log_every = task["log_every"]
+    device = task["device"]
+    natural = task["natural"]
+    output_dir = Path(task["output_dir"])
+
+    print(
+        f"Training {model_name} (seed={train_seed}, episodes={episodes:,})...",
+        flush=True,
+    )
+    train_env = make_environment(
+        card_info=card_info,
+        enable_bet_step=bet_step,
+        natural=natural,
+        seed=train_seed,
+    )
+    config = DQNConfigM2(
+        episodes=episodes,
+        seed=train_seed,
+        log_every=log_every,
+    )
+    started = time.perf_counter()
+    agent, history = train(train_env, config, device=device)
+    train_seconds = time.perf_counter() - started
+    environment = describe_environment(train_env)
+    train_env.close()
+
+    checkpoint = output_dir / model_name / f"seed_{train_seed}.pt"
+    agent.save(
+        checkpoint,
+        {
+            "model": model_name,
+            "training": config_dict(config),
+            "environment": environment,
+            "training_seconds": train_seconds,
+        },
+    )
+    _write_rows(
+        checkpoint.parent / f"seed_{train_seed}_history.csv",
+        history,
+    )
+    history_rows = [
+        {"model": model_name, "training_seed": train_seed, **row}
+        for row in history
+    ]
+
+    eval_env = make_environment(
+        card_info=card_info,
+        enable_bet_step=bet_step,
+        natural=natural,
+        seed=eval_seed,
+    )
+    evaluation = evaluate_dqn(
+        eval_env,
+        agent,
+        episodes=eval_episodes,
+        seed=eval_seed,
+    )
+    eval_env.close()
+    run_entry = {
+        "model": model_name,
+        "card_info": card_info,
+        "learned_bet_sizing": bet_step,
+        "environment": environment,
+        "enable_bet_step": bet_step,
+        "training_seed": train_seed,
+        "evaluation_seed": eval_seed,
+        "checkpoint": str(checkpoint),
+        "training_seconds": train_seconds,
+        "evaluation": evaluation,
+    }
+    print(
+        f"Done {model_name} (seed={train_seed}): "
+        f"reward={evaluation['average_reward']:+.4f} "
+        f"bet={evaluation['average_bet']:.2f} "
+        f"double={evaluation['double_rate']:.3f} "
+        f"({train_seconds:.1f}s)",
+        flush=True,
+    )
+    return run_entry, history_rows
+
+
+def _run_q_task(task: dict) -> dict:
+    """Train and evaluate a single Q-learning none-info baseline configuration."""
+    train_seed = task["train_seed"]
+    eval_seed = task["eval_seed"]
+    episodes = task["episodes"]
+    eval_episodes = task["eval_episodes"]
+    log_every = task["log_every"]
+    q_alpha = task["q_alpha"]
+    q_epsilon = task["q_epsilon"]
+    natural = task["natural"]
+    output_dir = Path(task["output_dir"])
+
+    print(
+        f"Training q_learning_none_fixed_bet (seed={train_seed}, "
+        f"episodes={episodes:,})...",
+        flush=True,
+    )
+    q_env = make_environment(card_info="none", enable_bet_step=False, natural=natural, seed=train_seed)
+    q_config = QLearningConfigM2(
+        episodes=episodes,
+        alpha=q_alpha,
+        epsilon=q_epsilon,
+        seed=train_seed,
+        log_every=log_every,
+    )
+    q_started = time.perf_counter()
+    q_agent, _ = train_q(q_env, q_config)
+    q_seconds = time.perf_counter() - q_started
+    q_environment = describe_environment(q_env)
+    q_checkpoint = output_dir / "q_learning_none_fixed_bet" / f"seed_{train_seed}.npz"
+    q_agent.save(
+        q_checkpoint,
+        {
+            "model": "q_learning_none_fixed_bet",
+            "training": {
+                "episodes": q_config.episodes,
+                "alpha": q_config.alpha,
+                "epsilon": q_config.epsilon,
+                "gamma": q_config.gamma,
+                "seed": q_config.seed,
+                "log_every": q_config.log_every,
+            },
+            "environment": q_environment,
+            "training_seconds": q_seconds,
+        },
+    )
+    q_env.close()
+
+    q_eval_env = make_environment(
+        card_info="none",
+        enable_bet_step=False,
+        natural=natural,
+        seed=eval_seed,
+    )
+    q_evaluation = evaluate_q(
+        q_eval_env,
+        lambda state, legal, rng: q_agent.best_action(state, legal),
+        episodes=eval_episodes,
+        seed=eval_seed,
+    )
+    q_eval_env.close()
+    print(
+        f"Done q_learning_none_fixed_bet (seed={train_seed}): "
+        f"reward={q_evaluation['average_reward']:+.4f} "
+        f"double={q_evaluation['double_rate']:.3f}",
+        flush=True,
+    )
+    return {
+        "model": "q_learning_none_fixed_bet",
+        "card_info": "none",
+        "learned_bet_sizing": False,
+        "training_seed": train_seed,
+        "evaluation_seed": eval_seed,
+        "checkpoint": str(q_checkpoint),
+        "training_seconds": q_seconds,
+        "evaluation": q_evaluation,
+    }
+
+
+def _execute_task(task: dict) -> tuple[dict, list[dict]]:
+    if task["kind"] == "dqn":
+        return _run_dqn_task(task)
+    return _run_q_task(task), []
+
+
 def run_comparison(args: argparse.Namespace) -> dict:
     natural = getattr(args, "natural", False)  # 3:2 blackjack payout
+    jobs = getattr(args, "jobs", 1)
+    if jobs < 1:
+        raise ValueError("--jobs must be a positive integer.")
+    if args.device == "cuda" and jobs != 1:
+        raise ValueError("Use --jobs 1 for CUDA runs.")
     if len(args.train_seeds) != len(args.eval_seeds):
         raise ValueError("--train-seeds and --eval-seeds must contain the same number of seeds.")
 
     output_dir: Path = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
-    runs: list[dict] = []
     selected_models = getattr(args, "models", None)
     model_specs = [
         spec for spec in MODEL_SPECS
@@ -104,6 +284,7 @@ def run_comparison(args: argparse.Namespace) -> dict:
         raise ValueError("Select at least one supported DQN model.")
     if selected_models is not None and len(model_specs) != len(selected_models):
         raise ValueError("One or more selected DQN models are unsupported.")
+    skip_q = getattr(args, "skip_q", False)
     training_config = {
         "dqn": {
             "episodes": args.episodes,
@@ -132,160 +313,58 @@ def run_comparison(args: argparse.Namespace) -> dict:
         "evaluation_hands_per_run": args.eval_episodes,
         "selected_models": [spec[0] for spec in model_specs],
         "device": args.device,
-        "q_baseline_trained": not getattr(args, "skip_q", False),
+        "jobs": jobs,
+        "q_baseline_trained": not skip_q,
         "q_learning": {
             "alpha": args.q_alpha,
             "epsilon": args.q_epsilon,
         },
     }
     save_json(output_dir / "dqn_m2_training_config.json", training_config)
-    all_history_rows: list[dict] = []
 
+    tasks: list[dict] = []
     for train_seed, eval_seed in zip(args.train_seeds, args.eval_seeds):
         for model_name, card_info, bet_step in model_specs:
-            print(
-                f"Training {model_name} (seed={train_seed}, episodes={args.episodes:,})...",
-                flush=True,
-            )
-            train_env = make_environment(
-                card_info=card_info,
-                enable_bet_step=bet_step,
-                natural=natural,
-                seed=train_seed,
-            )
-            config = DQNConfigM2(
-                episodes=args.episodes,
-                seed=train_seed,
-                log_every=args.log_every,
-            )
-            started = time.perf_counter()
-            agent, history = train(train_env, config, device=args.device)
-            train_seconds = time.perf_counter() - started
-            environment = describe_environment(train_env)
-            train_env.close()
+            tasks.append({
+                "kind": "dqn",
+                "model_name": model_name,
+                "card_info": card_info,
+                "bet_step": bet_step,
+                "train_seed": train_seed,
+                "eval_seed": eval_seed,
+                "episodes": args.episodes,
+                "eval_episodes": args.eval_episodes,
+                "log_every": args.log_every,
+                "device": args.device,
+                "natural": natural,
+                "output_dir": str(output_dir),
+            })
+        if not skip_q:
+            tasks.append({
+                "kind": "q",
+                "train_seed": train_seed,
+                "eval_seed": eval_seed,
+                "episodes": args.episodes,
+                "eval_episodes": args.eval_episodes,
+                "log_every": args.log_every,
+                "q_alpha": args.q_alpha,
+                "q_epsilon": args.q_epsilon,
+                "natural": natural,
+                "output_dir": str(output_dir),
+            })
 
-            checkpoint = output_dir / model_name / f"seed_{train_seed}.pt"
-            agent.save(
-                checkpoint,
-                {
-                    "model": model_name,
-                    "training": config_dict(config),
-                    "environment": environment,
-                    "training_seconds": train_seconds,
-                },
-            )
-            _write_rows(
-                checkpoint.parent / f"seed_{train_seed}_history.csv",
-                history,
-            )
-            all_history_rows.extend(
-                {"model": model_name, "training_seed": train_seed, **row}
-                for row in history
-            )
+    if jobs == 1:
+        results_list = [_execute_task(task) for task in tasks]
+    else:
+        max_workers = min(jobs, len(tasks))
+        with ProcessPoolExecutor(max_workers=max_workers) as pool:
+            results_list = list(pool.map(_execute_task, tasks))
 
-            eval_env = make_environment(
-                card_info=card_info,
-                enable_bet_step=bet_step,
-                natural=natural,
-                seed=eval_seed,
-            )
-            evaluation = evaluate_dqn(
-                eval_env,
-                agent,
-                episodes=args.eval_episodes,
-                seed=eval_seed,
-            )
-            eval_env.close()
-            runs.append(
-                {
-                    "model": model_name,
-                    "card_info": card_info,
-                    "learned_bet_sizing": bet_step,
-                    "environment": environment,
-                    "enable_bet_step": bet_step,
-                    "training_seed": train_seed,
-                    "evaluation_seed": eval_seed,
-                    "checkpoint": str(checkpoint),
-                    "training_seconds": train_seconds,
-                    "evaluation": evaluation,
-                }
-            )
-            print(
-                f"  reward={evaluation['average_reward']:+.4f} "
-                f"bet={evaluation['average_bet']:.2f} "
-                f"double={evaluation['double_rate']:.3f}",
-                flush=True,
-            )
-
-        if getattr(args, "skip_q", False):
-            continue
-
-        print(
-            f"Training q_learning_none_fixed_bet (seed={train_seed}, "
-            f"episodes={args.episodes:,})...",
-            flush=True,
-        )
-        q_env = make_environment(card_info="none", enable_bet_step=False, natural=natural, seed=train_seed)
-        q_config = QLearningConfigM2(
-            episodes=args.episodes,
-            alpha=args.q_alpha,
-            epsilon=args.q_epsilon,
-            seed=train_seed,
-            log_every=args.log_every,
-        )
-        q_started = time.perf_counter()
-        q_agent, _ = train_q(q_env, q_config)
-        q_seconds = time.perf_counter() - q_started
-        q_environment = describe_environment(q_env)
-        q_checkpoint = output_dir / "q_learning_none_fixed_bet" / f"seed_{train_seed}.npz"
-        q_agent.save(
-            q_checkpoint,
-            {
-                "model": "q_learning_none_fixed_bet",
-                "training": {
-                    "episodes": q_config.episodes,
-                    "alpha": q_config.alpha,
-                    "epsilon": q_config.epsilon,
-                    "gamma": q_config.gamma,
-                    "seed": q_config.seed,
-                    "log_every": q_config.log_every,
-                },
-                "environment": q_environment,
-                "training_seconds": q_seconds,
-            },
-        )
-        q_env.close()
-
-        q_eval_env = make_environment(
-            card_info="none",
-            enable_bet_step=False,
-            natural=natural,
-            seed=eval_seed,
-        )
-        q_evaluation = evaluate_q(
-            q_eval_env,
-            lambda state, legal, rng: q_agent.best_action(state, legal),
-            episodes=args.eval_episodes,
-            seed=eval_seed,
-        )
-        q_eval_env.close()
-        runs.append(
-            {
-                "model": "q_learning_none_fixed_bet",
-                "card_info": "none",
-                "learned_bet_sizing": False,
-                "training_seed": train_seed,
-                "evaluation_seed": eval_seed,
-                "checkpoint": str(q_checkpoint),
-                "training_seconds": q_seconds,
-                "evaluation": q_evaluation,
-            }
-        )
-        print(
-            f"  reward={q_evaluation['average_reward']:+.4f} "
-            f"double={q_evaluation['double_rate']:.3f}",
-            flush=True,
-        )
+    runs: list[dict] = []
+    all_history_rows: list[dict] = []
+    for run_entry, history_rows in results_list:
+        runs.append(run_entry)
+        all_history_rows.extend(history_rows)
 
     report = {
         "settings": training_config,
@@ -326,6 +405,8 @@ def main() -> None:
     parser.add_argument("--skip-q", action="store_true",
                         help="Do not retrain the Q baseline; use existing Milestone 2 results.")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--jobs", type=int, default=1,
+                        help="Number of parallel worker processes for training runs.")
     parser.add_argument("--natural", action="store_true",
                         help="Pay 3:2 (1.5x) for a natural blackjack instead of 1:1.")
     parser.add_argument("--output-dir", type=Path, default=None)

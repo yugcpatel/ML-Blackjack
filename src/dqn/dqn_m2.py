@@ -169,9 +169,15 @@ class _QNetwork(nn.Module):
 
 
 class _ReplayBuffer:
-    def __init__(self, capacity: int) -> None:
+    def __init__(self, capacity: int, input_size: int) -> None:
         self.capacity = capacity
-        self.items: list[tuple[np.ndarray, int, float, np.ndarray, bool, np.ndarray]] = []
+        self.states = np.empty((capacity, input_size), dtype=np.float32)
+        self.actions = np.empty(capacity, dtype=np.int64)
+        self.rewards = np.empty(capacity, dtype=np.float32)
+        self.next_states = np.empty((capacity, input_size), dtype=np.float32)
+        self.dones = np.empty(capacity, dtype=np.float32)
+        self.masks = np.empty((capacity, NUM_OUTPUTS), dtype=np.bool_)
+        self.size = 0
         self.next_index = 0
 
     def add(
@@ -183,19 +189,32 @@ class _ReplayBuffer:
         done: bool,
         next_legal_mask: np.ndarray,
     ) -> None:
-        item = (state, action, reward, next_state, done, next_legal_mask)
-        if len(self.items) < self.capacity:
-            self.items.append(item)
-        else:
-            self.items[self.next_index] = item
-        self.next_index = (self.next_index + 1) % self.capacity
+        idx = self.next_index
+        self.states[idx] = state
+        self.actions[idx] = action
+        self.rewards[idx] = reward
+        self.next_states[idx] = next_state
+        self.dones[idx] = float(done)
+        self.masks[idx] = next_legal_mask
+        if self.size < self.capacity:
+            self.size += 1
+        self.next_index = (idx + 1) % self.capacity
 
-    def sample(self, size: int, rng: np.random.Generator) -> list[tuple]:
-        indices = rng.choice(len(self.items), size=size, replace=False)
-        return [self.items[int(index)] for index in indices]
+    def sample(
+        self, size: int, rng: np.random.Generator
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        indices = rng.choice(self.size, size=size, replace=False)
+        return (
+            self.states[indices],
+            self.actions[indices],
+            self.rewards[indices],
+            self.next_states[indices],
+            self.dones[indices],
+            self.masks[indices],
+        )
 
     def __len__(self) -> int:
-        return len(self.items)
+        return self.size
 
 
 class DQNAgentM2:
@@ -242,7 +261,7 @@ class DQNAgentM2:
             return int(legal_actions[int(rng.integers(len(legal_actions)))])
 
         mask = _legal_mask(legal_actions, phase, self.allowed_bets)
-        with torch.no_grad():
+        with torch.inference_mode():
             state_tensor = torch.as_tensor(state, dtype=torch.float32, device=self.device)
             q_values = self.online(state_tensor).cpu().numpy()
         best_index = int(np.argmax(np.where(mask, q_values, -np.inf)))
@@ -253,15 +272,24 @@ class DQNAgentM2:
 
     def optimize(
         self,
-        batch: list[tuple],
+        batch: list[tuple] | tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray],
     ) -> float:
-        states, actions, rewards, next_states, dones, masks = zip(*batch)
-        state_tensor = torch.as_tensor(np.asarray(states), dtype=torch.float32, device=self.device)
-        action_tensor = torch.as_tensor(actions, dtype=torch.long, device=self.device)
-        reward_tensor = torch.as_tensor(rewards, dtype=torch.float32, device=self.device)
-        next_tensor = torch.as_tensor(np.asarray(next_states), dtype=torch.float32, device=self.device)
-        done_tensor = torch.as_tensor(dones, dtype=torch.float32, device=self.device)
-        mask_tensor = torch.as_tensor(np.asarray(masks), dtype=torch.bool, device=self.device)
+        if isinstance(batch, tuple):
+            states, actions, rewards, next_states, dones, masks = batch
+            state_tensor = torch.as_tensor(states, dtype=torch.float32, device=self.device)
+            action_tensor = torch.as_tensor(actions, dtype=torch.long, device=self.device)
+            reward_tensor = torch.as_tensor(rewards, dtype=torch.float32, device=self.device)
+            next_tensor = torch.as_tensor(next_states, dtype=torch.float32, device=self.device)
+            done_tensor = torch.as_tensor(dones, dtype=torch.float32, device=self.device)
+            mask_tensor = torch.as_tensor(masks, dtype=torch.bool, device=self.device)
+        else:
+            states, actions, rewards, next_states, dones, masks = zip(*batch)
+            state_tensor = torch.as_tensor(np.asarray(states), dtype=torch.float32, device=self.device)
+            action_tensor = torch.as_tensor(actions, dtype=torch.long, device=self.device)
+            reward_tensor = torch.as_tensor(rewards, dtype=torch.float32, device=self.device)
+            next_tensor = torch.as_tensor(np.asarray(next_states), dtype=torch.float32, device=self.device)
+            done_tensor = torch.as_tensor(dones, dtype=torch.float32, device=self.device)
+            mask_tensor = torch.as_tensor(np.asarray(masks), dtype=torch.bool, device=self.device)
 
         predicted = self.online(state_tensor).gather(1, action_tensor.unsqueeze(1)).squeeze(1)
         with torch.no_grad():
@@ -372,7 +400,7 @@ def train(
         seed=config.seed,
         device=device,
     )
-    replay = _ReplayBuffer(config.replay_capacity)
+    replay = _ReplayBuffer(config.replay_capacity, input_size)
     rng = np.random.default_rng(config.seed)
     history: list[dict] = []
     episode_reward = 0.0

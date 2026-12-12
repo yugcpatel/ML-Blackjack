@@ -11,7 +11,7 @@ from src.dqn.dqn_m2 import (
     train,
 )
 from src.simulator import make_environment
-from src.dqn.train_dqn_m2 import _summarize_runs
+from src.dqn.train_dqn_m2 import _summarize_runs, run_comparison
 
 
 def _predeal_info(**overrides):
@@ -175,3 +175,29 @@ def test_fixed_bet_dqn_can_train_without_bet_phase():
     result = evaluate(env, agent, episodes=5, seed=12)
     assert result["average_bet"] == 1.0
     env.close()
+
+
+def test_train_dqn_m2_parallel_jobs_matches_sequential(tmp_path):
+    from types import SimpleNamespace
+
+    def make_args(out_dir, jobs):
+        return SimpleNamespace(
+            episodes=60,
+            eval_episodes=20,
+            train_seeds=[1, 2],
+            eval_seeds=[11, 22],
+            log_every=30,
+            q_alpha=0.005,
+            q_epsilon=0.1,
+            models=["dqn_none_learned_bet"],
+            skip_q=True,
+            device="cpu",
+            jobs=jobs,
+            natural=False,
+            output_dir=out_dir,
+        )
+
+    seq = run_comparison(make_args(tmp_path / "seq", jobs=1))
+    par = run_comparison(make_args(tmp_path / "par", jobs=2))
+    assert seq["summary"] == par["summary"]
+    assert [r["evaluation"] for r in seq["runs"]] == [r["evaluation"] for r in par["runs"]]
