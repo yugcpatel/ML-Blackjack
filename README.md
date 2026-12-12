@@ -63,6 +63,7 @@ src/
   simulator/         Blackjack environment: cards, shoe, rules, Gymnasium-style env, shared factory
   baseline_policies.py   Random, dealer mimic and basic strategy (with doubling)
   baseline_table.py      Builds the baseline results table from saved results
+  confidence_intervals.py   Shared 95% confidence-interval helper for the DQN plots
   monte_carlo/       First-visit Monte Carlo control, Milestone 1 and 2, experiment runner, plots
   q_learning/        Q-learning, Milestone 1 and 2, Hi-Lo, bet sizing, plots and analysis
   dqn/               PyTorch Deep Q-Network, training, agent comparison plots
@@ -74,7 +75,11 @@ results/
   monte_carlo_m2/    Shared five-seed Milestone 2 experiments (all agents and baselines)
   q_learning_m2/     Q-learning Milestone 2: no count (seed 42 + seed1-3), Hi-Lo, bet sizing, figures
   dqn_m2/            DQN results, tuning runs, three-agent comparison figures
-  dqn_hilo_learned_bet/  DQN trained to choose its bet from the Hi-Lo count
+  dqn_hilo_learned_bet/  Earlier DQN run that learns its bet from the Hi-Lo count (training only)
+  dqn_m2_learned_bets_1to1_300k_3seeds/  DQN that learns its bet, 1:1 payout, tested on 3 seeds
+  monte_carlo_m2_natural/    Monte Carlo and baselines with a 3:2 payout
+  q_learning_m2_natural/     Q-learning with a 3:2 payout (no count, Hi-Lo, bet sizing, figures)
+  dqn_m2_hilo_natural_1m/    Hi-Lo DQN with a 3:2 payout, fixed and learned bets
   baselines/         Baseline results table (random, dealer mimic, basic strategy)
   validation/        Simulator check against Gymnasium Blackjack-v1
 ```
@@ -205,6 +210,12 @@ Reads the saved five-seed results in `results/monte_carlo_m2/` and saves five fi
 
 The comparison figures also include a Q-learning Hi-Lo run with only 100,000 training hands, stored in `results/dqn_m2/comparison_data/`, so that point is lower than the 3,000,000-hand Q-learning results above.
 
+DQN that learns its bet (1:1 payout, 300,000 training hands, 3 seeds, tested on the same hands as the shared experiment):
+
+```bash
+python -m src.dqn.train_dqn_m2 --models dqn_none_learned_bet dqn_hilo_learned_bet dqn_exact_learned_bet --skip-q --episodes 300000 --train-seeds 42 101 2026 --eval-seeds 955475868 401559344 4291099476 --output-dir results/dqn_m2_learned_bets_1to1_300k_3seeds
+```
+
 ### Baseline table
 
 ```bash
@@ -215,16 +226,17 @@ Builds the table of random, dealer mimic and basic strategy results from the sav
 
 ### 3:2 blackjack payout
 
-By default a natural blackjack pays 1-to-1. Every Milestone 2 script also takes `--natural`, which pays 3-to-2 as in a casino. The Monte Carlo, DQN and baseline commands below all use the shared `run_experiments_m2.py` script; only the `--agents` list changes. These runs are saved in separate `_natural` folders, so the 1:1 results above are not touched.
+By default a natural blackjack pays 1-to-1. Every Milestone 2 script also takes `--natural`, which pays 3-to-2 as in a casino. These runs are saved in separate `_natural` folders, so the 1:1 results above are not touched. The commands below are the ones that produced the saved 3:2 results.
 
-**Monte Carlo:** no count and Hi-Lo, flat bet and bet ramp, 5 seeds:
+**Monte Carlo** (no count and Hi-Lo, flat bet and bet ramp, 5 seeds). The baselines run in the same command, so the baseline table can include them:
 
 ```bash
-python -m src.monte_carlo.run_experiments_m2 --natural --agents monte_carlo --card-info none hilo --output-dir results/monte_carlo_m2_natural
+python -m src.monte_carlo.run_experiments_m2 --natural --agents monte_carlo random dealer_mimic basic_strategy --card-info none hilo --output-dir results/monte_carlo_m2_natural
 python -m src.monte_carlo.plot_monte_carlo_m2 --results-dir results/monte_carlo_m2_natural
+python -m src.baseline_table --natural-summary results/monte_carlo_m2_natural/summary.csv
 ```
 
-**Q-learning:** same settings and seeds as the 1:1 runs (3,000,000 training hands; seeds 42, 1, 2 and 3; 200,000 test hands), plus bet sizing and results at each count:
+**Q-learning** (same settings and seeds as the 1:1 runs: 3,000,000 training hands; seeds 42, 1, 2 and 3; 200,000 test hands), plus bet sizing and results at each count:
 
 ```bash
 python -m src.q_learning.train_q_learning_m2 --natural                    # results/q_learning_m2_natural/none
@@ -235,30 +247,29 @@ python -m src.q_learning.q_learning_m2_bet --natural                      # resu
 python -m src.q_learning.result_by_count results/q_learning_m2_natural/none/q_learning_m2.npz --natural
 ```
 
-Figures are saved to `results/q_learning_m2_natural/figures/` and `results/q_learning_m2_natural/hilo/figures/`:
-
-**DQN:** no count, Hi-Lo and exact cards with a fixed bet, plus the versions that learn their bet, 5 seeds:
+Repeat the seed commands for seeds 2 and 3. Figures are saved to `results/q_learning_m2_natural/figures/` and `results/q_learning_m2_natural/hilo/figures/`:
 
 ```bash
-python -m src.monte_carlo.run_experiments_m2 --natural --agents dqn --card-info none hilo exact --dqn-train-hands 300000 --learned-dqn-bets --output-dir results/dqn_m2_natural
+python -m src.q_learning.plot_q_learning_m2 --run-dirs results/q_learning_m2_natural/none results/q_learning_m2_natural/none/seed1 results/q_learning_m2_natural/none/seed2 results/q_learning_m2_natural/none/seed3 --figures-dir results/q_learning_m2_natural/figures
+python -m src.q_learning.compare_info_levels --none-dir results/q_learning_m2_natural/none --hilo-dir results/q_learning_m2_natural/hilo --out-dir results/q_learning_m2_natural/figures --title "Q-learning with a 3:2 payout: no card info vs Hi-Lo"
+python -m src.q_learning.plot_hilo_maps --run-dir results/q_learning_m2_natural/hilo --out-dir results/q_learning_m2_natural/hilo/figures
 ```
 
-For fixed-bet versus learned-bet comparison figures from a Hi-Lo DQN run:
+**DQN** (Hi-Lo with a fixed bet and with a learned bet, 1,000,000 training hands per seed, 5 seeds):
+
+```bash
+python -m src.monte_carlo.run_experiments_m2 --natural --agents dqn --card-info hilo --dqn-train-hands 1000000 --learned-dqn-bets --output-dir results/dqn_m2_hilo_natural_1m
+```
+
+Fixed-bet versus learned-bet comparison figures for that run:
 
 ```bash
 python -m src.dqn.plot_betting_comparison_m2 --results-dir results/dqn_m2_hilo_natural_1m
 ```
 
-This saves `compare_betting_modes.png`, `learning_curve_m2.png`, `policy_map_m2.png`, and `results_comparison_m2.png` under that run's `figures/` folder. The comparison is fixed versus learned betting; a no-count versus Hi-Lo comparison requires results for both information levels.
+This saves `compare_betting_modes.png`, `learning_curve_m2.png`, `policy_map_m2.png` and `results_comparison_m2.png` to `results/dqn_m2_hilo_natural_1m/figures/`.
 
-**Baselines:** random, dealer mimic and basic strategy (no training, so this is quick), then the baseline table with an extra 3:2 section:
-
-```bash
-python -m src.monte_carlo.run_experiments_m2 --natural --agents random dealer_mimic basic_strategy --card-info none --output-dir results/baselines_m2_natural
-python -m src.baseline_table --natural-summary results/baselines_m2_natural/summary.csv
-```
-
-The Monte Carlo and DQN runs are long. Add `--jobs 4` to run four games at once, and `--resume` to continue after an interruption without repeating finished runs. Keep each run in its own output folder, as above: every run of `run_experiments_m2` rewrites its folder's `summary.csv` with only the agents in that run.
+The Monte Carlo and DQN runs are long. Add `--jobs 4` to run four games at once, and `--resume` to continue after an interruption without repeating finished runs. Keep each run in its own output folder: every run of `run_experiments_m2` rewrites its folder's `summary.csv` with only the agents in that run.
 
 ---
 
@@ -276,11 +287,11 @@ Average reward per hand on new test hands (−0.035 means losing 3.5 cents per $
 
 **Baselines** (from `python -m src.baseline_table`; full table with win, loss, tie and double rates in `results/baselines/baseline_table.md`):
 
-| Baseline | Milestone 1 (1 deck, hit or stand; 1 run × 200,000 hands) | Milestone 2 (6 decks, DOUBLE; 5 seeds × 100,000 hands) |
-| --- | --- | --- |
-| Random | −0.3902 ± 0.0039 | −0.5087 ± 0.0033 |
-| Dealer mimic | −0.0771 ± 0.0041 | −0.0764 ± 0.0034 |
-| Basic strategy | −0.0404 ± 0.0042 | −0.0315 ± 0.0041 |
+| Baseline | Milestone 1 (1 deck, hit or stand; 1 run × 200,000 hands) | Milestone 2 (6 decks, DOUBLE; 5 seeds × 100,000 hands) | Milestone 2 with a 3:2 payout |
+| --- | --- | --- | --- |
+| Random | −0.3902 ± 0.0039 | −0.5087 ± 0.0033 | −0.5012 ± 0.0034 |
+| Dealer mimic | −0.0771 ± 0.0041 | −0.0764 ± 0.0034 | −0.0536 ± 0.0036 |
+| Basic strategy | −0.0404 ± 0.0042 | −0.0315 ± 0.0041 | −0.0086 ± 0.0044 |
 
 In Milestone 2, random play also doubles about a third of the time, which is why it loses more.
 
@@ -290,7 +301,7 @@ In Milestone 2, random play also doubles about a third of the time, which is why
 | --- | --- | --- | --- | --- | --- |
 | Monte Carlo | 1M hands, 5 seeds | −0.0349 | −0.0478 | −0.0621 (bet ramp) | — |
 | Q-learning | 3M hands, 4 seeds | −0.0359 | −0.0498 | −0.0503 (always bets 1) | — |
-| DQN | 300k hands, 5 seeds | −0.0678 | −0.0656 | — | −0.0766 |
+| DQN | 300k hands, 5 seeds | −0.0678 | −0.0656 | −0.0717 (learned, always bets 1; 3 seeds) | −0.0766 |
 
 Each agent was trained and tested with its own settings, so the fairest comparison is within each row.
 
@@ -299,6 +310,20 @@ What we found:
 - **The agents learned good strategies.** Monte Carlo without the count came closest to basic strategy.
 - **Card information gave little or no benefit.** The count made the tabular agents worse, mainly because it multiplies the number of situations to learn by 13. It helped the DQN by only 0.002.
 - **The count is real but not enough.** A trained agent loses about 0.064 per hand at count −6 and about 0.026 at counts +1 to +3, and the agents change their play at high counts. Q-learning doubles in 36 situations at count +3 against 14 at count 0, and Monte Carlo moves differ from basic strategy in 17.6% of decisions at high counts against 7.8% at count 0. But no count was ever profitable, so betting more never paid off.
+
+**3:2 payout.** All results above pay 1-to-1 for a natural blackjack. We reran the agents with the casino's 3-to-2 payout (`--natural`), with the same rules and evaluation seeds:
+
+| Agent | Training | No count | Hi-Lo count | Hi-Lo with bet sizing | Exact cards |
+| --- | --- | --- | --- | --- | --- |
+| Monte Carlo | 1M hands, 5 seeds | −0.0134 | −0.0256 | −0.0314 (bet ramp) | — |
+| Q-learning | 3M hands, 4 seeds | −0.0121 | −0.0274 | −0.0282 (always bets 1; seed 42) | — |
+| DQN | 1M hands, 5 seeds | — | −0.0274 | −0.0368 (learned, always bets 1) | — |
+
+The 3:2 baselines are in the baseline table above. Results are in `results/monte_carlo_m2_natural/`, `results/q_learning_m2_natural/` and `results/dqn_m2_hilo_natural_1m/`.
+
+- **Results improved by about 0.02 per hand,** close to what the payout change predicts: a natural comes up in about 4.5% of hands, and each one now pays 0.5 more. The DQN also trained longer at 3:2 (1M hands, against 300k), so its gain is not only from the payout.
+- **The pattern did not change.** The count still lowered the tabular agents' scores, and no agent beat basic strategy.
+- **Bet sizing still did not pay.** Monte Carlo's bet ramp averaged 1.41 units and lost slightly more than a flat bet (the gap is within the seeds' margins), and both learned-bet agents chose the minimum bet every time. With 3:2, Q-learning's result rises from −0.052 per hand at count −6 to about −0.003 to −0.007 at counts +1 to +3; counts +5 and +6 came out slightly positive (+0.015 ± 0.021 and +0.006 ± 0.019), but well within their margins, so no count was reliably profitable.
 
 ---
 
@@ -309,14 +334,15 @@ python -m pytest -q                       # full test suite
 python -m src.validation.validator        # simulator vs Gymnasium Blackjack-v1 (about 3 minutes)
 ```
 
-The validator plays 5 seeds × 100,000 hands with random and dealer-mimic play in Gymnasium's `Blackjack-v1` and in our simulator (infinite deck and one deck), prints a comparison table, and saves it to `results/validation/gymnasium_check.csv` and `gymnasium_check.md`. With an infinite deck, our simulator matches Gymnasium within about 0.0005 reward per hand. Use `--hands-per-seed` for a quicker, rougher check.
+The validator plays 5 seeds × 100,000 hands with random and dealer-mimic play in Gymnasium's `Blackjack-v1` and in our simulator (infinite deck and one deck), prints a comparison table, and saves it to `results/validation/gymnasium_check.csv` and `gymnasium_check.md`. With an infinite deck, our simulator matches Gymnasium within 0.0015 reward per hand (0.0005 for dealer mimic), inside the 95% margins for both strategies. Use `--hands-per-seed` for a quicker, rougher check.
 
 ---
 
 ## Limitations
 
-- **Harder game than a real casino:** the reported results pay 1-to-1 for a blackjack instead of 3-to-2, and there is no splitting or surrender. These make the house edge larger, which is part of why counting never became profitable. The `--natural` option reruns any experiment with a 3-to-2 payout.
-- **Unequal training:** each agent was trained with its own settings. The DQN had the fewest training hands (300,000, against 1,000,000 for Monte Carlo and 3,000,000 for Q-learning), which explains part of its gap.
+- **Harder game than a real casino:** the main results pay 1-to-1 for a blackjack, and there is no splitting or surrender. These make the house edge larger. With the casino's 3-to-2 payout every agent lost about 2 cents less per $1, but counting still never became reliably profitable.
+- **Unequal training:** each agent was trained with its own settings. In the main results the DQN had the fewest training hands (300,000, against 1,000,000 for Monte Carlo and 3,000,000 for Q-learning), which explains part of its gap. The 3:2 DQN trained on 1,000,000 hands, and only the Hi-Lo version was rerun.
+- **Fewer runs for some results:** the learned-bet DQN at 1:1 used 3 seeds, and Q-learning bet sizing used 1 seed.
 
 ---
 
